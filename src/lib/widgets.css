@@ -1,0 +1,35 @@
+.w{position:absolute;transform-origin:0 0;color:var(--c,#fff);font-family:"Rethink Sans Variable",system-ui,sans-serif;text-shadow:0 1px 14px rgb(0 0 0/.45);line-height:1.2;white-space:nowrap}
+.w [data-act]{cursor:pointer}
+.w-clock .t{font-size:112px;font-weight:600;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}
+.w-clock .t small{font-size:.3em;font-weight:500;letter-spacing:0;margin-left:.3em}
+.w-clock .d{font-size:26px;margin-top:10px;opacity:.88}
+.w-weather{display:grid;grid-template-columns:auto auto;gap:2px 22px;align-items:center;font-size:20px}
+.w-weather .n{font-size:84px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.w-weather svg{width:84px;height:84px;filter:drop-shadow(0 2px 8px rgb(0 0 0/.35))}
+.w-weather .m{grid-column:1/-1;opacity:.9}.w-weather .days{grid-column:1/-1;display:flex;gap:26px;margin-top:14px;font-size:17px;font-variant-numeric:tabular-nums}
+.w-weather .days b{display:block;font-weight:600;opacity:.75}
+.w-news,.w-todo{width:440px;white-space:normal;background:rgb(12 16 30/.5);backdrop-filter:blur(18px);border-radius:14px;padding:20px 24px;text-shadow:none}
+.w-news p,.w-todo p{margin:0;padding:9px 0;font-size:19px;line-height:1.35}
+.w h4{margin:0 0 6px;font-size:22px;font-weight:650}
+.w-todo p{display:flex;gap:14px;align-items:flex-start}.w-todo i{flex:none;width:20px;height:20px;border:2px solid currentColor;border-radius:6px;margin-top:2px}
+.w-todo .done{opacity:.5;text-decoration:line-through}.w-todo .done i{background:currentColor}
+.w-visualizer canvas{display:block;width:620px;height:180px}.w-visualizer.ring canvas{width:380px;height:380px}
+.w-clock{filter:drop-shadow(0 0 calc(var(--glow,0)*26px) var(--c))}.w-clock .cap{font-size:24px;margin-bottom:8px;opacity:.88}.w-clock svg{display:block;letter-spacing:0}.k-orbit text{letter-spacing:-.02em}.k-roman text{font-family:"Bodoni Moda Variable",Georgia,serif}
+.k-stack .t{font-size:150px;line-height:.82;white-space:pre}.k-bold .t{font-family:"Unbounded Variable",sans-serif;font-weight:800;font-size:96px;letter-spacing:-.05em}
+.k-neon .t{font-family:Monoton,sans-serif;font-weight:400;font-size:118px;letter-spacing:.01em;text-shadow:0 0 8px var(--c),0 0 26px var(--c2),0 0 60px var(--c2)}.k-neon .d{text-shadow:0 0 12px var(--c2)}
+.k-lcd .t{font-family:"Share Tech Mono",monospace;font-weight:400;font-size:112px;letter-spacing:.01em}.k-lcd .d{font-family:"Share Tech Mono",monospace}
+.k-pixel .t{font-family:Silkscreen,monospace;font-weight:400;font-size:92px;letter-spacing:-.06em}.k-pixel .d{font-family:Silkscreen,monospace;font-size:21px}
+.k-elegant .t{font-family:"Bodoni Moda Variable",Georgia,serif;font-weight:400;font-size:128px;letter-spacing:-.03em}.k-elegant .d{font-family:"Bodoni Moda Variable",Georgia,serif;font-style:italic}
+.k-script .t{font-family:"Caveat Variable",cursive;font-size:150px;font-weight:600;letter-spacing:-.02em;line-height:.8}.k-script .d{font-family:"Caveat Variable",cursive;font-size:38px}
+.k-words .t{font-size:70px;font-weight:600;letter-spacing:-.035em;max-width:560px;white-space:normal;line-height:1.02}.k-kanji .t{font-family:"Yu Mincho","Yu Gothic","Noto Serif CJK JP",serif;font-size:76px;font-weight:600;letter-spacing:.02em}.k-kanji .d{font-family:"Yu Mincho","Yu Gothic",serif}
+.k-bengali .t{font-family:"Nirmala UI","Noto Sans Bengali",sans-serif;letter-spacing:-.02em}.k-bengali .d{font-family:"Nirmala UI","Noto Sans Bengali",sans-serif}
+.k-flip .t{display:flex;gap:7px;perspective:600px}.k-flip .card{width:86px;height:122px;border-radius:12px;display:grid;place-items:center;font-size:96px;font-weight:650;background:linear-gradient(#262c42 49.500%,#11151f 49.500%,#11151f 50.500%,#30374f 50.500%);box-shadow:0 8px 22px rgb(0 0 0/.4);letter-spacing:0;text-shadow:none}.k-flip .card:nth-child(2n):not(:last-child){margin-right:16px}
+.k-bar .x{font-size:64px;font-weight:600;letter-spacing:-.035em}.k-bar .t{font-size:inherit;letter-spacing:0;line-height:1.1}.k-bar .rail{width:440px;height:8px;border-radius:4px;background:rgb(255 255 255/.2);margin-top:12px;overflow:hidden}.k-bar i{display:block;height:100%;background:var(--c2);border-radius:4px}
+.w-calendar,.w-system,.w-music{background:rgb(12 16 30/.5);backdrop-filter:blur(18px);border-radius:14px;padding:20px 24px;text-shadow:none}
+.w-calendar .g{display:grid;grid-template-columns:repeat(7,42px);text-align:center;font-size:18px;font-variant-numeric:tabular-nums;row-gap:3px}.w-calendar .g span{line-height:36px}.w-calendar .g .n{opacity:.6;font-size:15px}.w-calendar .g .on{background:var(--c2,#ffb05c);color:#1b2136;border-radius:18px;font-weight:700;width:36px;justify-self:center}
+.w-countdown .n{font-size:104px;font-weight:650;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}.w-countdown .n small{font-size:.27em;letter-spacing:0;font-weight:550;margin:0 .5em 0 .15em}.w-countdown .m{font-size:27px;margin-top:8px}
+.w-note{width:320px;min-height:150px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--c2,#ffe08a);color:#2b2433;padding:24px 26px;font:600 32px/1.12 "Caveat Variable",cursive;text-shadow:none;border-radius:3px 3px 26px 3px;rotate:-1.500deg;box-shadow:0 14px 34px rgb(0 0 0/.32)}
+.w-photo{background:#fff;padding:14px 14px 0;text-shadow:none;box-shadow:0 16px 40px rgb(0 0 0/.4);border-radius:3px;color:#2b2433}.w-photo img{display:block;max-width:340px;max-height:340px}.w-photo p{margin:0;height:58px;display:grid;place-items:center;font:600 30px "Caveat Variable",cursive}
+.w-system{width:330px}.w-system div{display:grid;grid-template-columns:88px 1fr 56px;align-items:center;gap:12px;font-size:18px;line-height:34px;font-variant-numeric:tabular-nums}.w-system b{font-weight:550}.w-system u{height:8px;border-radius:4px;background:rgb(255 255 255/.17);overflow:hidden}.w-system i{display:block;height:100%;border-radius:4px;background:var(--c2,#ffb05c);transition:width .6s}.w-system span{text-align:right}
+.w-music{display:grid;grid-template-columns:96px 260px;gap:4px 20px;align-items:center}.w-music .a{width:96px;height:96px;border-radius:8px;background:rgb(255 255 255/.13) center/cover;grid-row:1/4;display:grid;place-items:center}.w-music .a svg{width:40px}.w-music b,.w-music span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w-music b{font-size:21px;font-weight:650}.w-music span{font-size:17px;opacity:.8}.w-music .c{display:flex;gap:20px}.w-music .c svg{width:26px;height:26px;fill:currentColor;pointer-events:none}
+.w-hello{font-size:64px;font-weight:600;letter-spacing:-.035em}.w-hello small{display:block;font-size:25px;font-weight:500;letter-spacing:0;margin-top:8px;opacity:.88}
