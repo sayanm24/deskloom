@@ -1,5 +1,5 @@
 //! Mouse position for interactive wallpapers, taskbar gestures, and the typing pet's taps.
-use crate::{desktop, Shared};
+use crate::{desktop, stream, Shared};
 use serde_json::json;
 use std::{
     sync::{
@@ -161,17 +161,30 @@ pub fn spawn(app: AppHandle) {
                 last = (x, y);
                 was_down = down;
             }
-            if PET.load(Relaxed) {
-                let exact = EXACT.load(Relaxed);
+            let (pet, live) = (PET.load(Relaxed), stream::ON.load(Relaxed));
+            if pet || live {
+                let (exact, shown) = (EXACT.load(Relaxed), stream::KEYS.load(Relaxed));
+                let tell = |name: &str, v: serde_json::Value| {
+                    if live {
+                        stream::send(name, &v.to_string());
+                    }
+                    if pet {
+                        let _ = app.emit_to("pet", name, v);
+                    }
+                };
                 for vk in 0x08..0xDFi32 {
                     let d = unsafe { GetAsyncKeyState(vk) } as u16 & 0x8000 != 0;
                     if d == std::mem::replace(&mut keys[vk as usize], d) || (0x10..=0x12).contains(&vk) {
                         continue; // unchanged, or a generic modifier that repeats its left/right version
                     }
-                    if exact {
-                        let _ = app.emit_to("pet", "key", json!({ "vk": vk, "left": left_hand(vk), "down": d }));
-                    } else if d {
-                        let _ = app.emit_to("pet", "key", json!({ "vk": 0, "left": left_hand(vk), "down": true }));
+                    // The desktop pet and the stream each get the real key only if they are allowed to.
+                    let real = json!({ "vk": vk, "left": left_hand(vk), "down": d });
+                    let vague = json!({ "vk": 0, "left": left_hand(vk), "down": true });
+                    if live && (shown || d) {
+                        stream::send("key", &if shown { &real } else { &vague }.to_string());
+                    }
+                    if pet && (exact || d) {
+                        let _ = app.emit_to("pet", "key", if exact { real } else { vague });
                     }
                 }
                 let swap = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
@@ -179,14 +192,14 @@ pub fn spawn(app: AppHandle) {
                     let d = unsafe { GetAsyncKeyState(vk.0 as i32) } as u16 & 0x8000 != 0;
                     if d != std::mem::replace(&mut keys[vk.0 as usize], d) {
                         let b = if swap && i < 2 { 1 - i } else { i };
-                        let _ = app.emit_to("pet", "click", json!({ "b": b, "down": d }));
+                        tell("click", json!({ "b": b, "down": d }));
                     }
                 }
                 if (x, y) != pet_at {
                     pet_at = (x, y);
                     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN).max(1), GetSystemMetrics(SM_CYSCREEN).max(1)) };
                     let at = |v: i32, m: i32| (v as f64 / m as f64).clamp(0.0, 1.0);
-                    let _ = app.emit_to("pet", "move", json!({ "x": at(x, w), "y": at(y, h) }));
+                    tell("move", json!({ "x": at(x, w), "y": at(y, h) }));
                 }
             }
         }

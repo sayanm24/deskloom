@@ -7,7 +7,7 @@ const stage = document.getElementById("stage")!, overlay = document.getElementBy
 let cfg: Config, mon: Mon, all: Mon[], cur: Handle | null = null, sig = "", optSig = "", paused = false, layer: WidgetLayer;
 let lockTimer = 0;
 
-const env = (): Env => ({ fit: cfg.fit, fps: cfg.settings.fps, quality: cfg.settings.quality, volume: cfg.settings.volume, muted: cfg.settings.muted || !mon.primary && cfg.span, track: cfg.settings.motion });
+const env = (): Env => ({ fit: cfg.fit, fps: cfg.settings.fps, quality: cfg.settings.quality, volume: cfg.settings.volume, muted: cfg.settings.muted || !mon.primary && cfg.span, track: cfg.settings.motion, place: cfg.settings.weather });
 
 /** In span mode every monitor shows its own slice of one big picture. */
 function frame() {

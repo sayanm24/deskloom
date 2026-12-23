@@ -1,9 +1,10 @@
 import { url } from "./api";
 import { HEAD, MOTION_ID, PARTICLE_ID, PF, PV, SCENE, SHADERS, TAIL } from "./shaders";
-import { COST, NOISE, REAL } from "./realistic";
+import { LIVE } from "./live";
+import type { Engine } from "./live/core";
 import type { Item, Opts, Track } from "./types";
 
-export interface Env { fit: "cover" | "contain" | "fill"; fps: number; quality: number; volume: number; muted: boolean; preview?: boolean; track?: Track }
+export interface Env { fit: "cover" | "contain" | "fill"; fps: number; quality: number; volume: number; muted: boolean; preview?: boolean; track?: Track; place?: { lat: number; lon: number } }
 export interface Handle {
   el: HTMLElement;
   pause(p: boolean): void;
@@ -47,16 +48,6 @@ function texture(gl: WebGL2RenderingContext, unit: number, src?: TexImageSource)
   return t;
 }
 
-/** 256px tile; the second channel is the first one shifted, so one read gives two depth slices. */
-function noiseTexture(gl: WebGL2RenderingContext) {
-  const N = 256, v = new Uint8Array(N * N), d = new Uint8Array(N * N * 2); let s = 1234567;
-  for (let i = 0; i < v.length; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; v[i] = s & 255; }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 2; d[i] = v[y * N + x]; d[i + 1] = v[((y + 239) % N) * N + ((x + 37) % N)]; }
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, d);
-  for (const [k, w] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
-}
-
 function shoot(src: CanvasImageSource, sw: number, sh: number, w: number, h: number) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const k = Math.max(w / sw, h / sh), dw = sw * k, dh = sh * k;
@@ -74,21 +65,22 @@ const css = (o: Opts) => {
 function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined): Handle {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "width:100%;height:100%;display:block";
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" })!;
+  const heavy = item.kind === "shader" ? LIVE[item.src] : undefined;
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: heavy ? "high-performance" : "low-power" })!;
   let full = false, env = env0, o = item.opts ?? {}, paused = false, dead = false, raf = 0, last = 0, clock = 0, drawn = false;
   const ptr = [0.5, 0.5], raw = [0.5, 0.5], aim = [0.5, 0.5], aud = [0, 0, 0];
   const bands = new Uint8Array(48);
   let bandsDirty = true;
   let main: ReturnType<typeof program>, parts: ReturnType<typeof program> | null = null, depthTex: WebGLTexture | null = null, size = [1, 1], ok = false;
-  let bandTex: WebGLTexture | null = null;
+  let bandTex: WebGLTexture | null = null, eng: Engine | null = null, tag: HTMLElement | null = null, said = "", auto = 1, slow = 0;
 
   const init = async () => {
     if (!gl) throw new Error("Graphics acceleration is turned off on this PC.");
-    if (item.kind === "shader") {
-      const real = REAL[item.src], src = real ? NOISE + real : SHADERS[item.src]; if (!src) throw new Error("This wallpaper is not part of this version of DeskLoom.");
+    if (heavy) { resize(); eng = await (await heavy()).default(gl, o as Record<string, unknown>); }
+    else if (item.kind === "shader") {
+      const src = SHADERS[item.src]; if (!src) throw new Error("This wallpaper is not part of this version of DeskLoom.");
       main = program(gl, VS, HEAD + src + TAIL);
       bandTex = texture(gl, 0);
-      if (real) noiseTexture(gl);
     } else {
       const live = depthSrc?.();
       const [img, dep] = await Promise.all([loadImage(url(item.src)), live ? live : o.depth ? loadImage(url(o.depth)) : undefined]);
@@ -106,12 +98,18 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
   // Where the camera should drift to, after the user's mouse-movement settings.
   const steer = () => { const t = env.track, on = (!t || t.on) && o.follow !== false; for (const i of [0, 1]) aim[i] = on && (!t || (i ? t.y : t.x)) ? Math.min(1.3, Math.max(-0.3, 0.5 + (raw[i] - 0.5) * (t?.strength ?? 1) * (t?.invert ? -1 : 1))) : 0.5; };
   const resize = () => {
-    const q = env.quality * (devicePixelRatio || 1) * (full ? 1 : COST[item.kind === "shader" ? item.src : ""] ?? 1);
+    const q = env.quality * (devicePixelRatio || 1) * (full ? 1 : auto);
     const w = Math.max(2, Math.round(canvas.clientWidth * q)), h = Math.max(2, Math.round(canvas.clientHeight * q));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   };
-  const draw = () => {
+  const draw = (dt = 0) => {
     const W = canvas.width, H = canvas.height;
+    if (eng) {
+      const f = { t: clock, dt, w: W, h: H, x: ptr[0], y: 1 - ptr[1], opts: { ...o, place: env.place } as Record<string, unknown>, now: new Date(), still: full || !drawn };
+      eng.draw(f); drawn = true; const s = eng.label?.(f) ?? "";
+      if (s !== said && canvas.parentElement) { said = s; if (!tag) { tag = document.createElement("div"); tag.className = "scene-tag"; canvas.parentElement.append(tag); } tag.innerHTML = s; }
+      return;
+    }
     gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.useProgram(main.p);
     gl.uniform2f(main.u("uRes"), W, H); gl.uniform1f(main.u("uTime"), clock); gl.uniform2f(main.u("uPtr"), ptr[0], 1 - ptr[1]); gl.uniform3f(main.u("uAud"), aud[0], aud[1], aud[2]);
     if (item.kind === "shader") {
@@ -141,7 +139,9 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
     if (gap < 1000 / env.fps - 2) return;
     const dt = Math.min(gap / 1000, 0.1); last = t; clock += dt;
     for (let i = 0; i < 2; i++) ptr[i] += (aim[i] - ptr[i]) * Math.min(1, dt * (1 + 13 * (1 - (env.track?.smooth ?? 0.65)) ** 1.6));
-    resize(); draw();
+    resize(); draw(dt);
+    // If the graphics card can't keep up, draw a little smaller instead of stuttering.
+    if (heavy) { slow = gap > Math.max(1000 / env.fps, 16.7) * 1.6 && gap < 400 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 60 && auto > 0.5) { auto = Math.max(0.5, auto - 0.15); slow = 0; } }
   };
   const start = () => { cancelAnimationFrame(raf); if (!paused && ok && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); } };
   const ready = init().then(() => { if (!dead) { resize(); clock = 6; draw(); start(); } });

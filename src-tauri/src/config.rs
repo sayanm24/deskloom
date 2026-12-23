@@ -75,6 +75,32 @@ pub struct Extras {
     pub pet_left: String,
     pub pet_right: String,
     pub pet_size: f64,
+    /// none | keyboard | laptop | gaming
+    pub pet_desk: String,
+    pub pet_face: bool,
+    pub pet_accent: String,
+    pub pet_feelings: bool,
+    pub pet_patience: u32,
+    pub pet_tired: String,
+    pub pet_woken: String,
+    pub pet_nap: u32,
+    pub pet_stream: bool,
+    pub pet_stream_keys: bool,
+    /// Random part of the streaming address.
+    pub pet_token: String,
+}
+impl Extras {
+    /// The pet's picture area in drawing units (left, top, width, height); same numbers as petBox() in petart.ts.
+    pub fn pet_box(&self) -> (f64, f64, f64, f64) {
+        let (none, lap, m) = (self.pet_desk == "none", self.pet_desk == "laptop", self.pet_mouse);
+        let top = if self.pet_feelings { -92.0 } else { -44.0 };
+        let foot = if none { if m { 262.0 } else { 234.0 } } else if lap { 266.0 } else { 280.0 };
+        let wide = if none { 128.0 } else if lap { 158.0 } else { 138.0 };
+        let far = f64::max(if none { 136.0 } else if lap { 258.0 } else { 236.0 }, wide);
+        let face = self.pet_face || lap;
+        let (l, r) = (if m && face { -far } else { -wide }, if m && !face { far } else { wide });
+        (l, top, r - l, foot - top + if self.pet_show_name { 28.0 } else { 0.0 })
+    }
 }
 impl Default for Extras {
     fn default() -> Self {
@@ -94,6 +120,17 @@ impl Default for Extras {
             pet_left: "Left".into(),
             pet_right: "Right".into(),
             pet_size: 0.8,
+            pet_desk: "keyboard".into(),
+            pet_face: true,
+            pet_accent: String::new(),
+            pet_feelings: true,
+            pet_patience: 80,
+            pet_tired: String::new(),
+            pet_woken: String::new(),
+            pet_nap: 60,
+            pet_stream: false,
+            pet_stream_keys: false,
+            pet_token: String::new(),
         }
     }
 }
@@ -196,6 +233,8 @@ const BUILTINS: [(&str, &str); 7] = [
 
 const REALISTIC: [(&str, &str); 4] =
     [("sea", "Golden sea"), ("cloudsea", "Above the clouds"), ("orbit", "Home planet"), ("peaks", "Mirror lake")];
+/// Public-domain anime pictures split into layers (tools/art.py), animated by src/lib/live/art.ts.
+const LIVING: [(&str, &str); 4] = [("lantern", "Lantern festival"), ("moonhair", "Moonlight and petals"), ("citynight", "City at night"), ("rainwalk", "Walk in the rain")];
 /// id, name, particles
 const ANIME: [(&str, &str, &str); 5] = [
     ("summer", "Summer hill", "dust"),
@@ -225,7 +264,13 @@ fn builtins() -> Vec<Item> {
                       "speed": 1.0, "particles": particles, "density": 0.4 }),
         ..Default::default()
     };
-    BUILTINS.iter().chain(&REALISTIC).map(|(i, n)| shader(i, n)).chain(ANIME.iter().map(scene)).collect()
+    let ready = |mut i: Item| {
+        i.thumb = format!("/scenes/thumbs/{}.jpg", i.src);
+        i
+    };
+    let living = |(src, name): &(&str, &str)| Item { id: format!("b-art-{src}"), ..ready(shader(src, name)) };
+    let real = REALISTIC.iter().map(|(i, n)| ready(shader(i, n)));
+    real.chain(LIVING.iter().map(living)).chain(BUILTINS.iter().map(|(i, n)| shader(i, n))).chain(ANIME.iter().map(scene)).collect()
 }
 
 impl Default for Config {
@@ -267,7 +312,17 @@ impl Config {
         if !text.contains("\"seen\"") {
             c.seen = BUILTINS.iter().map(|(id, _)| format!("b-{id}")).collect();
         }
+        if !c.extras.pet_keyboard {
+            c.extras.pet_desk = "none".into();
+            c.extras.pet_keyboard = true;
+        }
         for i in builtins() {
+            // Redrawn scenes need their new preview picture.
+            if !i.thumb.is_empty() {
+                if let Some(x) = c.library.iter_mut().find(|x| x.id == i.id) {
+                    x.thumb = i.thumb.clone();
+                }
+            }
             if !c.seen.contains(&i.id) {
                 c.seen.push(i.id.clone());
                 c.library.push(i);

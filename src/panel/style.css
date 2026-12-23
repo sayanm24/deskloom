@@ -43,4 +43,5 @@ main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(400px,1fr);min-h
 .face small{display:block;font-size:12.5px;color:var(--lamp);font-weight:600}
 .field{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center}.field>span{color:var(--soft)}.field input,textarea{background:var(--raise);border:0;border-radius:8px;padding:8px 12px;user-select:text;color:var(--text);min-width:0;width:100%;font:inherit}.field input::placeholder,textarea::placeholder{color:var(--soft)}textarea{resize:vertical}
 .pets{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.pets button{padding:8px 6px 7px;border-radius:9px;display:grid;justify-items:center;gap:4px}.pets button:hover{background:var(--raise)}.pets [aria-pressed=true]{background:var(--raise);outline:2px solid var(--lamp)}.pets svg{width:66px;height:62px;display:block}.pets small{color:var(--soft);font-size:13px}
-.petbox{height:300px}
+.petbox{height:340px}
+.scene-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 28px;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid var(--line,rgba(255,255,255,.08));align-items:center}.scene-opts .field select{width:100%;padding:8px 10px}

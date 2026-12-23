@@ -6,12 +6,13 @@ import { invoke } from "../lib/api";
 import { still } from "./Wallpapers";
 import { itemFor, type Item, type Mon } from "../lib/types";
 import { Slide, Pick, Switch } from "./ui";
+import { SceneOptions } from "./SceneOptions";
 
 function Screen({ m, k, active, show }: { m: Mon; k: number; active: boolean; show?: Item }) {
   const { cfg, setScreen, save, picked, pick } = useApp();
   const wall = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null), h = useRef<Handle | null>(null), layer = useRef<WidgetLayer | null>(null);
   const item = show ?? (itemFor(cfg, m.key) as Item | undefined), [err, setErr] = useState("");
-  const env = { fit: cfg.fit, fps: 30, quality: k, volume: 0, muted: true, preview: true, track: cfg.settings.motion };
+  const env = { fit: cfg.fit, fps: 30, quality: k, volume: 0, muted: true, preview: true, track: cfg.settings.motion, place: cfg.settings.weather };
   const id = item ? item.id + item.src + item.opts?.depth : "", W = m.w / m.scale, H = m.h / m.scale;
   useEffect(() => {
     if (!item || !wall.current) return; setErr("");
@@ -71,6 +72,7 @@ export function Stage({ choosing, animate }: { choosing: boolean; animate(i: Ite
         {choosing && <div className="use"><button className="main" disabled={onDesk} onClick={() => { desk(); say(`${item.name} is on your desktop.`); }}>{onDesk ? "On your desktop" : mons.length > 1 && !cfg.span ? `Set on screen ${n}` : "Set as desktop"}</button>
           <button disabled={web || busy} title={web ? "A website can't be a lock screen" : "Windows shows a still picture here"} onClick={lock}>{busy ? "Setting…" : cfg.lock === item.id ? "Set lock screen again" : "Set as lock screen"}</button><button disabled={web || busy || (onDesk && cfg.lock === item.id)} onClick={async () => { desk(); if (await lock()) say(`${item.name} is on your desktop and lock screen.`); }}>Set both</button>
           {item.kind === "image" && <button onClick={() => animate(item)}>Make it move</button>}</div>}
+        {item && <SceneOptions item={item} edit={edit} />}
         <div className="cols">
           <Slide label="Brightness" v={fl.bright ?? 1} min={0.3} max={1.5} set={filt("bright")} show={Math.round((fl.bright ?? 1) * 100) + "%"} />
           <Slide label="Colour" v={fl.sat ?? 1} max={2} set={filt("sat")} show={Math.round((fl.sat ?? 1) * 100) + "%"} />

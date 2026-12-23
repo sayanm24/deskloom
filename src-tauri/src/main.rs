@@ -4,6 +4,7 @@ mod config;
 mod desktop;
 mod input;
 mod stats;
+mod stream;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use config::{Config, Hotkeys};
@@ -113,6 +114,15 @@ fn apply(app: &AppHandle, c: &Config) {
     input::ICONS.store(c.extras.taskbar_icons, Relaxed);
     input::PET.store(c.extras.pet, Relaxed);
     input::EXACT.store(c.extras.pet_exact, Relaxed);
+    let e = &c.extras;
+    stream::KEYS.store(e.pet_stream_keys, Relaxed);
+    stream::pet(json!({ "kind": e.pet_kind, "color": e.pet_color, "name": e.pet_name, "showName": e.pet_show_name, "desk": e.pet_desk, "face": e.pet_face, "accent": e.pet_accent,
+        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right }).to_string());
+    if !e.pet_stream {
+        stream::stop();
+    } else if !e.pet_token.is_empty() {
+        start_stream(app, &e.pet_token);
+    }
     let keys: Vec<String> = desktop::monitors().into_iter().map(|m| m.key).collect();
     audio::WANT.store(c.wants_audio(&keys), Relaxed);
 
@@ -330,14 +340,30 @@ fn show_panel(app: &AppHandle) {
     });
 }
 
+fn start_stream(app: &AppHandle, token: &str) -> Option<u16> {
+    let a = app.clone();
+    stream::start(token.to_string(), move |p| a.asset_resolver().get(p.to_string()).map(|x| (x.bytes, x.mime_type)))
+}
+
 fn sync_pet(app: &AppHandle) {
+    /// Where the pet's feet are inside its window, so it grows from the ground up and never jumps.
+    static FEET: Mutex<Option<(f64, f64)>> = Mutex::new(None);
     let sh = app.state::<Shared>();
     let _one = sh.pet_lock.lock().unwrap();
     let e = sh.cfg.lock().unwrap().extras.clone();
-    let s = e.pet_size.clamp(0.4, 2.0);
-    let (w0, h0) = (360.0 * s, 330.0 * s);
+    let s = e.pet_size.clamp(0.35, 4.0);
+    let (l, _, bw, bh) = e.pet_box();
+    let (w0, h0) = ((bw * s).round(), (bh * s).round());
+    let feet = (-l * s, h0);
+    let old = FEET.lock().unwrap().replace(feet);
     match (e.pet, app.get_webview_window("pet")) {
         (true, Some(w)) => {
+            if old == Some(feet) {
+                return;
+            }
+            if let (Some(o), Ok(p), Ok(k)) = (old, w.outer_position(), w.scale_factor()) {
+                let _ = w.set_position(tauri::PhysicalPosition::new(p.x + ((o.0 - feet.0) * k) as i32, p.y + ((o.1 - feet.1) * k) as i32));
+            }
             let _ = w.set_size(tauri::LogicalSize::new(w0, h0));
         }
         (true, None) => {
@@ -399,13 +425,34 @@ fn wall_info(app: AppHandle, window: WebviewWindow) -> Value {
     json!({ "wall": me, "all": walls.iter().map(|w| w.mon.clone()).collect::<Vec<_>>(), "config": *sh.cfg.lock().unwrap() })
 }
 
+/// Scrolling over the pet resizes it.
+#[tauri::command]
+async fn pet_size(app: AppHandle, size: f64) {
+    update(&app, |c| c.extras.pet_size = size.clamp(0.35, 4.0));
+    sync_pet(&app);
+}
+
+/// The address OBS opens. It stays the same, so the source only has to be added once.
+#[tauri::command]
+async fn stream_link(app: AppHandle) -> Result<String, String> {
+    let mut token = app.state::<Shared>().cfg.lock().unwrap().extras.pet_token.clone();
+    if token.is_empty() {
+        token = format!("{:032x}", rand::random::<u128>());
+        let t = token.clone();
+        update(&app, move |c| c.extras.pet_token = t);
+    }
+    let port = start_stream(&app, &token).ok_or("No free port was found for the stream link.")?;
+    Ok(format!("http://127.0.0.1:{port}/{token}/"))
+}
+
 #[tauri::command]
 async fn save_config(app: AppHandle, config: Config) {
     update(&app, |c| {
         // The pet window owns its position; the panel's copy may be old.
-        let pos = c.extras.pet_pos;
+        let (pos, token) = (c.extras.pet_pos, std::mem::take(&mut c.extras.pet_token));
         *c = config;
         c.extras.pet_pos = pos;
+        c.extras.pet_token = token;
     });
     sync_pet(&app);
     refresh_pause(&app);
@@ -538,7 +585,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![
-            get_state, wall_info, save_config, control, toggle_todo, inspect_paths, save_asset, delete_assets,
+            get_state, wall_info, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets,
             set_lock_image, fetch_feed, open_url, list_folder, stats::system_stats, stats::now_playing
         ])
         .on_window_event(|w, e| {

@@ -14,20 +14,27 @@ This is an early version. If something breaks, [open an issue](https://github.co
 
 ## What it does
 
-- **Wallpapers:** realistic, anime and abstract scenes that move, plus your own pictures, videos and websites. Click one to preview it, then set it as the desktop, the lock screen or both. Windows only allows a still picture on the lock screen.
+- **Realistic wallpapers:** a snowy mountain lake whose light really moves across the peaks, a sea with ten wave patterns that flow into each other, a flight above the clouds, and the Earth lit exactly as it is right now, with each country's local time.
+- **Anime wallpapers:** nine scenes. In the four newest, hair, cloth and lanterns move, eyes blink, and it rains or petals fall.
+- **Your own:** add pictures, videos and websites. Click any wallpaper to preview it, then set it as the desktop, the lock screen or both. Windows only allows a still picture on the lock screen.
 - **Create:** turn a flat picture into a moving one with depth, camera movement, and snow, rain, petals or fireflies.
 - **Widgets:** 16 clock designs, now playing, calendar, countdown, sticky note, photo, PC monitor, weather, to-do list, headlines, music bars and a greeting.
-- **Desk pet:** 12 pets with a keyboard and mouse that follow yours. You can change the name, the colour and the words shown on each click.
+- **Desk pet:** 12 pets with a keyboard, laptop or gaming desk that follow your keys and mouse. Stroke a pet's head and it shows hearts, type for too long and it asks for a break, wake it with typing and it gets cross. Scroll over it to resize it.
+- **For streamers:** a private link shows the pet in OBS with a see-through background.
 - **Mouse movement:** choose how strongly wallpapers follow the mouse, in which direction, or turn it off.
 - **Performance:** pauses when an app covers the screen or the laptop is on battery. Frame rate and sharpness can be lowered.
 
-![The desk pet settings](docs/pets.jpg)
+![Snowy peaks, sea, clouds and Earth](docs/realistic.jpg)
+
+![Four animated anime wallpapers](docs/anime.jpg)
+
+![The desk pets and their moods](docs/pets.jpg)
 
 ![Mouse movement and performance settings](docs/settings.jpg)
 
 ## Privacy
 
-DeskLoom has no account and no tracking. The pet reacts to the keys you press; they are never saved or sent. Turn off **Light up the exact keys** before you share your screen or type a password. It goes online only for the weather, headlines and websites you add.
+DeskLoom has no account and no tracking. The pet reacts to the keys you press; they are never saved or sent anywhere. Turn off **Light up the exact keys** before you share your screen or type a password. The OBS link works only on your own PC, needs a random key in its address, and shows random keys unless you allow the real ones. It goes online only for the weather, headlines and websites you add.
 
 ## Build it yourself
 
@@ -40,4 +47,4 @@ npx tauri build --bundles nsis   # make the installer
 npm run dev                      # the interface only, in a browser
 ```
 
-Built with Tauri 2 (Rust), React, TypeScript and WebGL2.
+Built with Tauri 2 (Rust), React, TypeScript and WebGL2. Pictures by others are listed in [CREDITS.md](CREDITS.md).
