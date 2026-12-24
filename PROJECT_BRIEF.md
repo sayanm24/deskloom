@@ -20,7 +20,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - tools/shot.py: draw any live scene to a JPEG without the app; tools/pets.html: all pets and moods on one page
 - src/lib/petart.ts: 12 pets, moods, `PetView`. desk.ts: keyboard, laptop, gaming desk, mouse in perspective. clocks.ts, widgets.ts, places.ts (countries)
 - src/lib/live also has 8 space scenes (blackhole, wormhole, galaxy, nebula, saturn, jupiter, sun, pulsar). Their settings are lists in src/lib/live/opts/*, shown by SceneOptions.tsx
-- src/lib/live/living.ts + src-tauri/src/pack.rs + tools/living (README there): living pictures = zip packs with layers, eyes, wind, VFX. The user's own nine pictures are private: never in the repo
+- src/lib/live/living.ts + src-tauri/src/pack.rs + tools/living (README there): living pictures = zip packs with layers, eyes, wind, VFX. The user's own nine pictures are other artists' work: never in the repo or a release. They live in his Downloads as "DeskLoom Anime.zip" (recipes in "DeskLoom Anime recipes.zip"). Each picture is its own wallpaper with its own main movement
 - src-tauri/src/update.rs + Updates tab: checks GitHub releases, verifies SHA-256, installs. CHANGELOG.md is the release text and the in-app news
 - src-tauri/src/pointer.rs, ani.rs, src/lib/cursorart.ts, trails.ts: 67 pointer sets, own picture, trails. petmind.ts (mood rules), petface.ts (faces)
 - tools/smoke.ps1: Windows self-test in GitHub Actions on main and v* branches; pictures in the DeskLoom-self-test artifact
@@ -41,10 +41,11 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [x] On GitHub (sayanm24/deskloom) with an automatic installer build
 - [x] 0.3: mountains, sea (10 patterns), clouds, Earth rebuilt; 4 layered anime wallpapers; pets redrawn with moods, laptop and gaming desks, sizes, OBS link
 - [x] 0.4: update tab, 8 space scenes, living picture packs, 30 pet feelings, laptop paws fixed, 67 pointers with trails
+- [x] 0.4.2: packs named "DeskLoom*.zip" in Downloads/Desktop/Documents add themselves (once per path+size+date, `ours`/`added` in Wallpapers.tsx, `rev` in pack.rs)
 - Every window must get its browser arguments from web_args() in main.rs
 - [x] 0.4.1: wallpapers start at once, faster graphics card on two-card PCs, packs found in Downloads
 - [ ] Check on the PC (RTX 3050): speed of realistic and space scenes (nebula is heaviest), lock screen, pet keys and moods, pointers and trails, pack import, OBS link, first in-app update
 - [ ] AI depth model; AI generation with the user's own API key
 - [ ] Layered scene editor; community gallery; Android app; RGB lighting
 ## Next
-Fix what 0.4.1 shows on the PC, then AI depth and AI generation.
+Fix what 0.4.2 shows on the PC (first in-app update, nine anime wallpapers), then AI depth and AI generation. Faster fixes: run the quick test of the changed part first, stop after the same failure twice.

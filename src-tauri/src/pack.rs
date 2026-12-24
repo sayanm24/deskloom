@@ -257,7 +257,9 @@ pub fn look(dir: &Path) -> Vec<Value> {
             check(&v).ok()?;
             Some(json!({ "key": v["id"].as_str().filter(|k| !k.is_empty())?, "name": v["name"].as_str()? }))
         }).collect();
-        (!inside.is_empty()).then(|| json!({ "path": p.to_string_lossy(), "folder": dir.file_name().map(|n| n.to_string_lossy().into_owned()), "inside": inside }))
+        let m = fs::metadata(&p).ok()?;
+        let when = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs());
+        (!inside.is_empty()).then(|| json!({ "rev": format!("{}-{when}", m.len()), "path": p.to_string_lossy(), "folder": dir.file_name().map(|n| n.to_string_lossy().into_owned()), "inside": inside }))
     }).collect()
 }
 

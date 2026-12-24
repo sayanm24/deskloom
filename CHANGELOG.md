@@ -3,6 +3,15 @@
 Each version's part becomes its GitHub release text and is shown inside the app, so write it for the people who use DeskLoom.
 Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold** and links below it.
 
+## 0.4.2 - 2026-12-25
+
+### Anime live wallpapers
+- Your anime pictures come alive as living picture packs. Each picture is its own wallpaper in the **Anime** section, with its own main movement: a coat that flies in the wind, a steering wheel that turns while the street goes past, tears that roll, hair that burns like fire.
+- Packs made for DeskLoom add themselves. Leave a file named **DeskLoom ... .zip** in Downloads, on your desktop or in Documents, open DeskLoom, and its wallpapers are in your library. Other packs still ask first.
+- A newer version of a pack updates the wallpapers you have and keeps your settings. A wallpaper you removed stays away.
+
+The pictures belong to the people who made them, so packs are not part of the DeskLoom download.
+
 ## 0.4.1 - 2026-12-24
 
 ### Wallpapers start at once

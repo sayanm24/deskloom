@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { inTauri, invoke, url } from "../lib/api";
@@ -22,7 +22,9 @@ export async function still(item: Item, w: number, hh: number): Promise<string> 
   } finally { h.destroy(); d.remove(); }
 }
 
-interface Waiting { path: string; folder: string; inside: { key: string; name: string }[] }
+const ours = (p: Waiting) => /[\\/]DeskLoom[^\\/]*\.zip$/i.test(p.path);
+const added = (): string[] => { try { return JSON.parse(localStorage.getItem("packs-added") ?? "[]"); } catch { return []; } };
+interface Waiting { rev?: string; path: string; folder: string; inside: { key: string; name: string }[] }
 export function Wallpapers() {
   const { cfg, mons, screen, save, say, preview, setPreview } = useApp(), [tab, setTab] = useState<"all" | "real" | "space" | "anime" | "art" | "mine">("all"), [site, setSite] = useState(""), [busy, setBusy] = useState(0), [over, setOver] = useState(false);
   const current = itemFor(cfg, screen)?.id, n = cfg.library.filter((i) => i.rot).length;
@@ -65,8 +67,16 @@ export function Wallpapers() {
   // A pack that was just downloaded is offered here, so nobody has to look for the file.
   const [packs, setPacks] = useState<Waiting[]>([]), [no, setNo] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("packs-no") ?? "[]"); } catch { return []; } });
   useEffect(() => { const f = () => invoke<Waiting[]>("find_packs").then((p) => setPacks(p ?? []), () => {}); f(); addEventListener("focus", f); return () => removeEventListener("focus", f); }, []);
-  const have = new Set(cfg.library.map((i) => i.opts?.pack).filter(Boolean)), offers = packs.map((p) => ({ ...p, inside: p.inside.filter((x) => !have.has(x.key)) })).filter((p) => p.inside.length && !no.includes(p.path)).sort((a, b) => b.inside.length - a.inside.length), offer = offers[0];
+  const have = new Set(cfg.library.map((i) => i.opts?.pack).filter(Boolean)), offers = packs.map((p) => ({ ...p, inside: p.inside.filter((x) => !have.has(x.key)) })).filter((p) => p.inside.length && !no.includes(p.path)).sort((a, b) => b.inside.length - a.inside.length), offer = offers.find((p) => !ours(p) || added().includes(p.path + "|" + p.rev));
   const later = () => { const n = [...no, ...offers.map((p) => p.path)]; setNo(n); try { localStorage.setItem("packs-no", JSON.stringify(n.slice(-40))); } catch { /* asked again next time */ } };
+  // Packs made for DeskLoom ("DeskLoom ….zip") are added by themselves: once per file, so a wallpaper the user removes stays away. A newer file updates the wallpapers in place.
+  const adding = useRef(false), auto = packs.find((p) => ours(p) && !no.includes(p.path) && !added().includes(p.path + "|" + p.rev));
+  useEffect(() => {
+    if (!auto || adding.current) return;
+    adding.current = true;
+    try { localStorage.setItem("packs-added", JSON.stringify([...added(), auto.path + "|" + auto.rev].slice(-200))); } catch { adding.current = false; return; }
+    unpack(auto.path).then((id) => { if (id) setTab(id[1]); }).finally(() => { adding.current = false; setPacks((p) => [...p]); });
+  }, [auto?.path, auto?.rev, packs]);
   const browse = async () => { const p = await open({ multiple: true, filters: [{ name: "Wallpapers", extensions: ["mp4", "webm", "mov", "m4v", "gif", "jpg", "jpeg", "png", "webp", "avif", "bmp", "html", "htm", "zip"] }] }); if (p) add(Array.isArray(p) ? p : [p]); };
   const folder = async () => { const p = await open({ directory: true }); if (typeof p === "string") { const f = await invoke<string[]>("list_folder", { path: p }); f.length ? add(f) : say("No pictures or videos were found in that folder."); } };
   useEffect(() => { // Ctrl+V: a picture copied in a browser lands straight in the library

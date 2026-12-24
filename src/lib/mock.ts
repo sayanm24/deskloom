@@ -40,7 +40,7 @@ export async function mockInvoke(cmd: string, a: Record<string, unknown> = {}): 
     case "update_cancel": return setUp({ phase: "found" });
     case "update_install": setUp({ phase: "installing" }); await wait(2500); return setUp({ phase: "current", next: null });
     case "update_seen": return setUp({ fresh: false });
-    case "find_packs": return location.search.includes("found") ? [{ path: "C:/Users/you/Downloads/anime pack.zip", folder: "Downloads", inside: [{ key: "demo", name: "Living picture" }, { key: "demo2", name: "Another one" }] }] : [];
+    case "find_packs": return location.search.includes("ours") ? [{ rev: "1-1", path: "C:\\Users\\you\\Downloads\\DeskLoom Anime.zip", folder: "Downloads", inside: [{ key: "demo", name: "Living picture" }] }] : location.search.includes("found") ? [{ path: "C:/Users/you/Downloads/anime pack.zip", folder: "Downloads", inside: [{ key: "demo", name: "Living picture" }, { key: "demo2", name: "Another one" }] }] : [];
     case "set_pointer": return "mock" + Date.now();
     case "read_pointer": throw "Pointer files can only be opened in the app.";
     case "inspect_paths": return (a.paths as string[]).map((p) => ({ path: p, kind: /\.zip$/i.test(p) ? "pack" : "image", name: "Picture" }));
