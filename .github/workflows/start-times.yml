@@ -1,0 +1,17 @@
+# Measures how long every live wallpaper needs until it moves on Windows. Runs by hand or on a "speed" branch.
+name: Start times
+on:
+  push:
+    branches: ["speed*"]
+  workflow_dispatch:
+jobs:
+  time:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+      - shell: bash
+        run: |
+          DL_QUIET=1 npx vite --port 1420 --strictPort > vite.log 2>&1 &
+          sleep 8; node tools/start-times.mjs
