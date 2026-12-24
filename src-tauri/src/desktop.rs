@@ -1,7 +1,5 @@
 //! Everything that touches the Windows desktop itself: monitors, the layer behind the
-//! icons, "is something covering this screen", icon visibility, cursors, lock screen.
-use crate::config::{CursorImg, CursorSet};
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+//! icons, "is something covering this screen", icon visibility, lock screen.
 use serde::Serialize;
 use std::{ffi::c_void, mem::size_of};
 use windows::{
@@ -218,59 +216,6 @@ pub fn toggle_icons() {
         unsafe {
             SendMessageTimeoutW(view, WM_COMMAND, WPARAM(0x7402), LPARAM(0), SMTO_ABORTIFHUNG, 1000, None);
         }
-    }
-}
-
-fn make_cursor(c: &CursorImg) -> Result<HCURSOR, String> {
-    let s = c.size as i32;
-    let px = B64.decode(&c.rgba).map_err(|e| e.to_string())?;
-    if !(16..=128).contains(&s) || px.len() != (s * s * 4) as usize || c.hx >= c.size || c.hy >= c.size {
-        return Err("Cursor picture has the wrong size".into());
-    }
-    unsafe {
-        let hdr = BITMAPV5HEADER {
-            bV5Size: size_of::<BITMAPV5HEADER>() as u32,
-            bV5Width: s,
-            bV5Height: -s,
-            bV5Planes: 1,
-            bV5BitCount: 32,
-            bV5Compression: BI_BITFIELDS,
-            bV5RedMask: 0x00ff_0000,
-            bV5GreenMask: 0x0000_ff00,
-            bV5BlueMask: 0x0000_00ff,
-            bV5AlphaMask: 0xff00_0000,
-            ..Default::default()
-        };
-        let mut bits: *mut c_void = std::ptr::null_mut();
-        let color = CreateDIBSection(None, &hdr as *const _ as *const BITMAPINFO, DIB_RGB_COLORS, &mut bits, None, 0)
-            .map_err(|e| e.to_string())?;
-        let dst = std::slice::from_raw_parts_mut(bits as *mut u8, px.len());
-        for (d, s) in dst.chunks_exact_mut(4).zip(px.chunks_exact(4)) {
-            d.copy_from_slice(&[s[2], s[1], s[0], s[3]]);
-        }
-        let zeros = vec![0u8; ((s + 15) / 16 * 2 * s) as usize];
-        let mask = CreateBitmap(s, s, 1, 1, Some(zeros.as_ptr() as *const c_void));
-        let info = ICONINFO { fIcon: false.into(), xHotspot: c.hx, yHotspot: c.hy, hbmMask: mask, hbmColor: color };
-        let icon = CreateIconIndirect(&info);
-        let _ = DeleteObject(color.into());
-        let _ = DeleteObject(mask.into());
-        Ok(HCURSOR(icon.map_err(|e| e.to_string())?.0))
-    }
-}
-
-pub fn set_cursor(set: &CursorSet) -> Result<(), String> {
-    // SetSystemCursor takes ownership of the handle, so each role needs its own.
-    for (role, img) in [(OCR_NORMAL, &set.arrow), (OCR_HAND, &set.hand), (OCR_APPSTARTING, &set.arrow)] {
-        let c = make_cursor(img)?;
-        unsafe { SetSystemCursor(c, role).map_err(|e| e.to_string())? };
-    }
-    Ok(())
-}
-
-/// Back to the user's own cursor scheme.
-pub fn reset_cursor() {
-    unsafe {
-        let _ = SystemParametersInfoW(SPI_SETCURSORS, 0, None, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0));
     }
 }
 

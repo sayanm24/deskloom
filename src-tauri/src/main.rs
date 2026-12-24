@@ -2,9 +2,13 @@
 mod audio;
 mod config;
 mod desktop;
+mod ani;
 mod input;
+mod pack;
+mod pointer;
 mod stats;
 mod stream;
+mod update;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use config::{Config, Hotkeys};
@@ -26,7 +30,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -35,6 +39,11 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 const WEB_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
 --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling \
 --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+/// tools/smoke.ps1 puts a port in DESKLOOM_DEBUG so the self-test can look inside the pages.
+fn web_args() -> String {
+    let port = std::env::var("DESKLOOM_DEBUG").ok().and_then(|p| p.parse::<u16>().ok());
+    port.map_or(WEB_ARGS.into(), |p| format!("{WEB_ARGS} --remote-debugging-port={p}"))
+}
 
 #[derive(Clone, Serialize)]
 pub struct Wall {
@@ -117,7 +126,7 @@ fn apply(app: &AppHandle, c: &Config) {
     let e = &c.extras;
     stream::KEYS.store(e.pet_stream_keys, Relaxed);
     stream::pet(json!({ "kind": e.pet_kind, "color": e.pet_color, "name": e.pet_name, "showName": e.pet_show_name, "desk": e.pet_desk, "face": e.pet_face, "accent": e.pet_accent,
-        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right }).to_string());
+        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "lively": e.pet_lively, "talk": e.pet_talk, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right }).to_string());
     if !e.pet_stream {
         stream::stop();
     } else if !e.pet_token.is_empty() {
@@ -128,13 +137,8 @@ fn apply(app: &AppHandle, c: &Config) {
 
     let mut cur = sh.cursor.lock().unwrap();
     if *cur != c.extras.cursor {
-        match &c.extras.cursor {
-            Some(s) => {
-                if let Err(e) = desktop::set_cursor(s) {
-                    notice(app, e);
-                }
-            }
-            None => desktop::reset_cursor(),
+        if let Err(e) = pointer::apply(app, c.extras.cursor.as_ref()) {
+            notice(app, e);
         }
         *cur = c.extras.cursor.clone();
     }
@@ -268,7 +272,7 @@ fn build_walls(app: &AppHandle, mons: Vec<Mon>) {
             .skip_taskbar(true)
             .focused(false)
             .visible(false)
-            .additional_browser_args(WEB_ARGS)
+            .additional_browser_args(&web_args())
             .build();
         let res = built.map_err(|e| e.to_string()).and_then(|w| {
             let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
@@ -304,6 +308,7 @@ fn supervise(app: AppHandle) {
             fails = 0;
         }
         refresh_pause(&app);
+        pointer::sync(&app);
         let due = {
             let c = sh.cfg.lock().unwrap();
             let r = sh.rotated.lock().unwrap();
@@ -333,7 +338,7 @@ fn show_panel(app: &AppHandle) {
             .center()
             .theme(Some(tauri::Theme::Dark))
             .background_color(tauri::window::Color(28, 34, 51, 255))
-            .additional_browser_args(WEB_ARGS)
+            .additional_browser_args(&web_args())
             .build();
         // Closing the panel frees its memory; wallpapers and the tray icon keep running.
         drop(w);
@@ -379,7 +384,7 @@ fn sync_pet(app: &AppHandle) {
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .focused(false)
-                .additional_browser_args(WEB_ARGS)
+                .additional_browser_args(&web_args())
                 .build();
             match w {
                 Ok(w) => {
@@ -395,13 +400,49 @@ fn sync_pet(app: &AppHandle) {
     }
 }
 
+/// Tells the pet whether a song is playing. It also gets the real beat while a visualizer listens to the sound anyway;
+/// otherwise it keeps its own rhythm, so nothing listens just for the pet.
+fn pet_music(app: AppHandle) {
+    static SONG: AtomicBool = AtomicBool::new(false);
+    fn tell(app: &AppHandle, on: bool, beat: bool) {
+        let v = json!({ "on": on, "beat": beat });
+        stream::send("music", &v.to_string());
+        let _ = app.emit_to("pet", "music", v);
+    }
+    let (a, bass) = (app.clone(), Mutex::new((0f32, Instant::now())));
+    app.listen_any("audio", move |e| {
+        if !SONG.load(Relaxed) {
+            return;
+        }
+        let Ok(b) = serde_json::from_str::<Vec<f32>>(e.payload()) else { return };
+        let now = b.iter().take(9).sum::<f32>() / 9.0;
+        let mut l = bass.lock().unwrap();
+        if now > l.0 * 1.15 + 0.03 && l.1.elapsed() > Duration::from_millis(260) {
+            l.1 = Instant::now();
+            tell(&a, true, true);
+        }
+        l.0 += (now - l.0) * 0.12;
+    });
+    let mut known = String::new();
+    loop {
+        let e = app.state::<Shared>().cfg.lock().unwrap().extras.clone();
+        let on = e.pet_music && (e.pet || e.pet_stream) && {
+            let s = tauri::async_runtime::block_on(stats::now_playing(known.clone())).unwrap_or_default();
+            known = format!("{}|{}", s["title"].as_str().unwrap_or(""), s["artist"].as_str().unwrap_or(""));
+            s["playing"] == true
+        };
+        if SONG.swap(on, Relaxed) || on {
+            tell(&app, on, false);
+        }
+        thread::sleep(Duration::from_secs(3));
+    }
+}
+
 fn quit(app: &AppHandle) {
     if input::ICONS.load(Relaxed) && !desktop::icons_visible() {
         desktop::toggle_icons();
     }
-    if app.state::<Shared>().cursor.lock().unwrap().is_some() {
-        desktop::reset_cursor();
-    }
+    pointer::leave(app);
     desktop::restore_wallpaper();
     app.exit(0);
 }
@@ -494,6 +535,7 @@ fn inspect_paths(app: AppHandle, paths: Vec<String>) -> Vec<Value> {
                 "mp4" | "webm" | "mov" | "m4v" => "video",
                 "jpg" | "jpeg" | "png" | "webp" | "gif" | "avif" | "bmp" => "image",
                 "html" | "htm" => "web",
+                "zip" => "pack",
                 _ => "",
             };
             if (kind == "video" || kind == "image") && path.is_file() {
@@ -537,12 +579,22 @@ async fn save_asset(app: AppHandle, name: String, data: String) -> Result<String
     Ok(p.to_string_lossy().into())
 }
 
+/// Adds the living pictures in a zip to the library folder.
+#[tauri::command]
+async fn import_pack(app: AppHandle, path: String) -> Result<Vec<Value>, String> {
+    pack::import(Path::new(&path), &data_dir(&app).join("library"))
+}
+
 /// Removes files DeskLoom made itself. The user's own originals are never touched.
 #[tauri::command]
 async fn delete_assets(app: AppHandle, names: Vec<String>) {
     for n in names {
         if let Ok(p) = library_file(&app, &n) {
-            let _ = fs::remove_file(p);
+            if p.is_dir() {
+                pack::remove(&data_dir(&app).join("library"), &n);
+            } else {
+                let _ = fs::remove_file(p);
+            }
         }
     }
 }
@@ -578,6 +630,9 @@ fn open_url(url: String) {
 }
 
 fn main() {
+    if pointer::is_guard() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_panel(app)))
         .plugin(tauri_plugin_dialog::init())
@@ -585,8 +640,9 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![
-            get_state, wall_info, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets,
-            set_lock_image, fetch_feed, open_url, list_folder, stats::system_stats, stats::now_playing
+            get_state, wall_info, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets, import_pack,
+            set_lock_image, fetch_feed, open_url, list_folder, stats::system_stats, stats::now_playing, pointer::set_pointer, pointer::read_pointer,
+            update::app::update_status, update::app::update_check, update::app::update_seen, update::app::update_get, update::app::update_cancel, update::app::update_install
         ])
         .on_window_event(|w, e| {
             if let (WindowEvent::Moved(p), "pet") = (e, w.label()) {
@@ -606,9 +662,10 @@ fn main() {
             let nx = MenuItem::with_id(app, "next", "Next wallpaper", true, None::<&str>)?;
             let pa = MenuItem::with_id(app, "pause", "Pause or resume", true, None::<&str>)?;
             let mu = MenuItem::with_id(app, "mute", "Mute or unmute", true, None::<&str>)?;
+            let up = MenuItem::with_id(app, "updates", "Check for updates", true, None::<&str>)?;
             let q = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &nx, &pa, &mu, &PredefinedMenuItem::separator(app)?, &q])?;
-            TrayIconBuilder::new()
+            let menu = Menu::with_items(app, &[&open, &nx, &pa, &mu, &PredefinedMenuItem::separator(app)?, &up, &q])?;
+            TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().expect("icon"))
                 .tooltip("DeskLoom")
                 .menu(&menu)
@@ -616,6 +673,7 @@ fn main() {
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => show_panel(app),
                     "quit" => quit(app),
+                    "updates" => update::app::from_tray(app),
                     id => {
                         let f: fn(&AppHandle) = match id {
                             "next" => next,
@@ -634,7 +692,11 @@ fn main() {
                 .build(app)?;
 
             input::spawn(h.clone());
+            pointer::spawn(h.clone());
             audio::spawn(h.clone());
+            let p = h.clone();
+            thread::spawn(move || pet_music(p));
+            update::app::spawn(h.clone(), up);
             let s = h.clone();
             thread::spawn(move || {
                 sync_pet(&s);
@@ -651,6 +713,7 @@ fn main() {
             // Closing the last window must not end the app; only Quit does (it sets a code).
             tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
             tauri::RunEvent::Exit => {
+                pointer::leave(app);
                 let c = app.state::<Shared>().cfg.lock().unwrap().clone();
                 let _ = c.save(&cfg_path(app));
             }

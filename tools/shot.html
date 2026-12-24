@@ -3,7 +3,8 @@
 import { LIVE } from "/src/lib/live/index.ts";
 const q = new URLSearchParams(location.search), c = document.getElementById("c"); c.width = +q.get("w") || 960; c.height = +q.get("h") || 540;
 const gl = c.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true });
-try { const e = await (await LIVE[q.get("s")]()).default(gl, JSON.parse(q.get("o") || "{}"));
+// "pack:/folder" shows a living picture pack; shot.py and film.py hand its files over as /@pack/.
+try { const s = q.get("s"), e = await (s.startsWith("pack:") ? (await import("/src/lib/live/living.ts")).living("/@pack/pack.json") : (await LIVE[s]()).default)(gl, JSON.parse(q.get("o") || "{}"));
 window.shoot = ({ t = 6, opts = {}, now, x = .5, y = .5, steps = 1, dt = .033 }) => { const a = performance.now(); for (let i = 0; i < steps; i++) e.draw({ t: t + i * dt, dt, w: c.width, h: c.height, x, y, opts, now: now ? new Date(now) : new Date(), still: steps === 1 }); const g = gl.getError(); return [c.toDataURL("image/jpeg", .93), g, Math.round(performance.now() - a), e.label?.({ t, dt, opts, now: now ? new Date(now) : new Date() }) ?? ""]; };
 } catch (e) { window.fail = String(e.stack || e); } window.ready = 1;
 </script>

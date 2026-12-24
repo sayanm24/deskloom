@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { inTauri, invoke } from "../lib/api";
+import { inTauri, invoke, url } from "../lib/api";
 import { loadImage, mount } from "../lib/wallpaper";
 import { groupOf, itemFor, uid, type Item, type Kind } from "../lib/types";
 import { useApp } from "./store";
 import { Group, Pick, Switch } from "./ui";
 
 const TW = 384, TH = 216;
+/** The library folder that holds an imported pack. */
+const folderOf = (i: Item) => i.src.split(/[\\/]/).slice(-2)[0];
 /** Renders one frame off screen: small for the library, full size for the lock screen. */
 export const thumb = (item: Item) => still(item, TW, TH);
 export async function still(item: Item, w: number, hh: number): Promise<string> {
@@ -21,7 +23,7 @@ export async function still(item: Item, w: number, hh: number): Promise<string> 
 }
 
 export function Wallpapers() {
-  const { cfg, mons, screen, save, say, preview, setPreview } = useApp(), [tab, setTab] = useState<"all" | "real" | "anime" | "art" | "mine">("all"), [site, setSite] = useState(""), [busy, setBusy] = useState(0), [over, setOver] = useState(false);
+  const { cfg, mons, screen, save, say, preview, setPreview } = useApp(), [tab, setTab] = useState<"all" | "real" | "space" | "anime" | "art" | "mine">("all"), [site, setSite] = useState(""), [busy, setBusy] = useState(0), [over, setOver] = useState(false);
   const current = itemFor(cfg, screen)?.id, n = cfg.library.filter((i) => i.rot).length;
   const shown = preview && cfg.library.some((i) => i.id === preview) ? preview : current, list = cfg.library.filter((i) => tab === "all" || groupOf(i) === tab);
 
@@ -31,10 +33,22 @@ export function Wallpapers() {
     return () => { stop = true; };
   }, []);
 
+  /** A zip with living pictures. One that is already here is updated in place, with its settings kept. */
+  const unpack = async (path: string): Promise<[string, "anime" | "mine"] | null> => {
+    setBusy((b) => b + 1);
+    try {
+      const got = await invoke<{ id: string; name: string; group: string | null; key: string; src: string; thumb: string; error?: string }[]>("import_pack", { path }), good = got.filter((g) => !g.error), old: string[] = []; let last: Item | null = null;
+      save((c) => { for (const g of good) { const x = c.library.find((i) => i.kind === "living" && g.key && i.opts.pack === g.key), own = { group: g.group, pack: g.key }; if (x) { old.push(folderOf(x)); Object.assign(x, { name: g.name, src: g.src, thumb: g.thumb, opts: { ...x.opts, ...own } }); last = x; } else c.library.push((last = { id: g.id, name: g.name, kind: "living", src: g.src, thumb: g.thumb, rot: true, opts: own })); } });
+      if (old.length) setTimeout(() => invoke("delete_assets", { names: old }), 4000);
+      say(got.find((g) => g.error)?.error ?? (good.length > 1 ? `${good.length} living pictures are in your library.` : `${good[0].name} is in your library.`));
+      return last && [(last as Item).id, groupOf(last) === "anime" ? "anime" : "mine"];
+    } catch (e) { say(e instanceof Error ? e.message : String(e)); return null; } finally { setBusy((b) => b - 1); }
+  };
   const add = async (paths: string[]) => {
-    const found = await invoke<{ path: string; kind: Kind | ""; name: string }[]>("inspect_paths", { paths }); let last = "";
-    const bad = found.filter((f) => !f.kind); if (bad.length) say(`Skipped ${bad.length} file${bad.length > 1 ? "s" : ""}. DeskLoom plays MP4, WebM, MOV, pictures, GIFs and HTML pages.`);
+    const found = await invoke<{ path: string; kind: Kind | "pack" | ""; name: string }[]>("inspect_paths", { paths }); let last = "";
+    const bad = found.filter((f) => !f.kind); if (bad.length) say(`Skipped ${bad.length} file${bad.length > 1 ? "s" : ""}. DeskLoom plays MP4, WebM, MOV, pictures, GIFs, HTML pages and wallpaper packs.`);
     for (const f of found) {
+      if (f.kind === "pack") { const id = await unpack(f.path); if (id) { setPreview(id[0]); setTab(id[1]); } continue; }
       if (!f.kind || cfg.library.some((i) => i.src === f.path)) continue; setBusy((b) => b + 1);
       const item: Item = { id: uid("i"), name: f.name, kind: f.kind, src: f.path, thumb: "", rot: true, opts: {} };
       try { if (f.kind !== "web") item.thumb = await thumb(item); save((c) => { c.library.push(item); }); last = item.id; } catch (e) { say(`${f.name}: ${(e as Error).message}`); }
@@ -47,7 +61,7 @@ export function Wallpapers() {
     const u = getCurrentWebview().onDragDropEvent((e) => { const t = e.payload.type; setOver(t === "enter" || t === "over"); if (e.payload.type === "drop") add(e.payload.paths); });
     return () => { u.then((f) => f()); };
   });
-  const browse = async () => { const p = await open({ multiple: true, filters: [{ name: "Wallpapers", extensions: ["mp4", "webm", "mov", "m4v", "gif", "jpg", "jpeg", "png", "webp", "avif", "bmp", "html", "htm"] }] }); if (p) add(Array.isArray(p) ? p : [p]); };
+  const browse = async () => { const p = await open({ multiple: true, filters: [{ name: "Wallpapers", extensions: ["mp4", "webm", "mov", "m4v", "gif", "jpg", "jpeg", "png", "webp", "avif", "bmp", "html", "htm", "zip"] }] }); if (p) add(Array.isArray(p) ? p : [p]); };
   const folder = async () => { const p = await open({ directory: true }); if (typeof p === "string") { const f = await invoke<string[]>("list_folder", { path: p }); f.length ? add(f) : say("No pictures or videos were found in that folder."); } };
   useEffect(() => { // Ctrl+V: a picture copied in a browser lands straight in the library
     const f = async (e: ClipboardEvent) => {
@@ -61,21 +75,21 @@ export function Wallpapers() {
   };
   const remove = (i: Item) => {
     save((c) => { c.library = c.library.filter((x) => x.id !== i.id); for (const k in c.screens) if (c.screens[k] === i.id) delete c.screens[k]; });
-    const own = [i.src, i.opts?.depth ?? ""].map((p) => p.split(/[\\/]/).pop()!).filter((n) => n.startsWith(i.id + "-")); if (own.length) invoke("delete_assets", { names: own });
+    const own = [i.src, i.opts?.depth ?? ""].map((p) => p.split(/[\\/]/).pop()!).filter((n) => n.startsWith(i.id + "-")); if (i.kind === "living") own.push(folderOf(i)); if (own.length) invoke("delete_assets", { names: own });
   };
   return <>
     <Group title="Your wallpapers" side={<div className="side"><button className="quiet" onClick={folder}>Add folder</button><button className="main" onClick={browse}>Add files</button></div>}>
-      <Pick<"all" | "real" | "anime" | "art" | "mine"> label="Show" v={tab} set={setTab} of={[["all", "All"], ["real", "Realistic"], ["anime", "Anime"], ["art", "Abstract"], ["mine", "Yours"]]} />
+      <Pick<"all" | "real" | "space" | "anime" | "art" | "mine"> label="Show" v={tab} set={setTab} of={[["all", "All"], ["real", "Realistic"], ["space", "Space"], ["anime", "Anime"], ["art", "Abstract"], ["mine", "Yours"]]} />
       <div className={"grid" + (over ? " drop" : "")}>
         {list.map((i) => <div key={i.id} className={"tile" + (i.id === shown ? " on" : "")}>
-          <button className="face" onClick={() => setPreview(i.id)} aria-pressed={i.id === shown} style={i.thumb ? { backgroundImage: `url(${i.thumb})` } : undefined}>{!i.thumb && <em>{i.kind === "web" ? "Web page" : ""}</em>}<span>{i.name}{(i.id === current || i.id === cfg.lock) && <small>{[i.id === current && "Desktop", i.id === cfg.lock && "Lock screen"].filter(Boolean).join(" and ")}</small>}</span></button>
+          <button className="face" onClick={() => setPreview(i.id)} aria-pressed={i.id === shown} style={i.thumb ? { backgroundImage: `url("${url(i.thumb)}")` } : undefined}>{!i.thumb && <em>{i.kind === "web" ? "Web page" : ""}</em>}<span>{i.name}{(i.id === current || i.id === cfg.lock) && <small>{[i.id === current && "Desktop", i.id === cfg.lock && "Lock screen"].filter(Boolean).join(" and ")}</small>}</span></button>
           <div className="acts"><button aria-pressed={i.rot} title={i.rot ? "In rotation" : "Not in rotation"} aria-label={`Rotate ${i.name}`} onClick={() => save((c) => { const x = c.library.find((y) => y.id === i.id)!; x.rot = !x.rot; })}><svg viewBox="0 0 16 16"><path d="M3 6.500A5 5 0 0 1 12.500 5M13 2v3.500H9.500M13 9.500A5 5 0 0 1 3.500 11M3 14v-3.500h3.500" /></svg></button>
             <button title="Remove from library" aria-label={`Remove ${i.name}`} disabled={cfg.library.length < 2} onClick={() => remove(i)}><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button></div>
         </div>)}
         {busy > 0 && <div className="tile wait">Adding {busy}…</div>}
       </div>
       {tab === "mine" && !list.length && !busy && <p className="hint">Nothing of yours yet. Add files, or copy a picture in your browser and press Ctrl+V here.</p>}
-      <p className="hint">Click one to preview it, then choose where it goes. From Pinterest: open the pin, copy the image, and press Ctrl+V here. Your original files are never moved or deleted.</p>
+      <p className="hint">Click one to preview it, then choose where it goes. From Pinterest: open the pin, copy the image, and press Ctrl+V here. A zip with living pictures can be added or dropped here too. Your original files are never moved or deleted.</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); addSite(); }}><input aria-label="Web address" placeholder="Use a website, e.g. example.com" value={site} onChange={(e) => setSite(e.target.value)} /><button disabled={!site.trim()}>Add website</button></form>
     </Group>
     <Group title="Rotation">

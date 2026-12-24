@@ -78,6 +78,11 @@ fn taskbar_is_empty_at(ui: &Option<IUIAutomation>, p: POINT) -> bool {
     }
 }
 
+fn pet_rect() -> Option<RECT> {
+    let mut r = RECT::default();
+    unsafe { FindWindowW(None, windows::core::w!("DeskLoom pet")).and_then(|h| GetWindowRect(h, &mut r)) }.ok().map(|_| r)
+}
+
 /// Keys usually pressed by the left hand. With exact keys off this is all the pet is told.
 fn left_hand(vk: i32) -> bool {
     matches!(vk, 0x09 | 0x10 | 0x11 | 0x14 | 0x1B | 0x31..=0x35 | 0xA0 | 0xA2 | 0xC0)
@@ -199,7 +204,9 @@ pub fn spawn(app: AppHandle) {
                     pet_at = (x, y);
                     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN).max(1), GetSystemMetrics(SM_CYSCREEN).max(1)) };
                     let at = |v: i32, m: i32| (v as f64 / m as f64).clamp(0.0, 1.0);
-                    tell("move", json!({ "x": at(x, w), "y": at(y, h) }));
+                    // Also where the pointer is in the pet's own picture, so it can look at it from anywhere.
+                    let near = pet_rect().map(|r| ((x - r.left) as f64 / (r.right - r.left).max(1) as f64, (y - r.top) as f64 / (r.bottom - r.top).max(1) as f64));
+                    tell("move", json!({ "x": at(x, w), "y": at(y, h), "px": near.map(|n| n.0), "py": near.map(|n| n.1) }));
                 }
             }
         }

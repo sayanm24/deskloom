@@ -809,14 +809,17 @@ dependencies = [
 
 [[package]]
 name = "deskloom"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "cpal",
+ "flate2",
  "rand",
  "rustfft",
+ "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -824,6 +827,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
  "ureq",
+ "url",
  "windows 0.61.3",
 ]
 

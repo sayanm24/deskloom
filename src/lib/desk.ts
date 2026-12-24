@@ -15,22 +15,27 @@ const WHERE = new Map<number, [number, number, number]>(); // centre x, row, wid
 ROWS.forEach((r, j) => { let x = 0; for (const [vk, , w] of r) { WHERE.set(vk, [x + w / 2, j, w]); x += w; } });
 /** Desk units to picture: u runs left to right, v from the pet (0) towards us (5). */
 export const at = (u: number, v: number): P2 => { const s = 1 / (1 - 0.043 * v); return [u * 12.7 * s, 188 + 10.2 * v * s]; };
+/** The laptop is deeper (palm rest, keys, hinge) and starts at the pet's tummy, so its own mapping is flatter. */
+const lap = (u: number, v: number): P2 => { const w = (v + 3.1) * 0.72, s = 1 / (1 - 0.043 * w); return [u * 12 * s, 187 + 10.2 * w * s]; };
+const on = (d: Desk) => (d === "laptop" ? lap : at);
 const place = (vk: number, face: boolean): P2 => { const [x, j] = WHERE.get(vk)!; return face ? [7.5 - x, 4.5 - j] : [x - 7.5, j + 0.5]; };
-export const keyAt = (vk: number, face: boolean) => { const p = place(vk, face); return at(p[0], p[1]); };
+export const keyAt = (vk: number, face: boolean, desk: Desk) => { const p = place(vk, face); return on(desk)(p[0], p[1]); };
+/** A point on the laptop's trackpad, x and y from -1 to 1. */
+export const padAt = (x: number, y: number) => lap(x * 1.6, -1.5 + y * 0.5);
 const f1 = (n: number) => n.toFixed(1), quad = (a: P2, b: P2, c: P2, d: P2) => `M${[a, b, c, d].map((p) => p.map(f1).join(" ")).join("L")}Z`;
-const slab = (u0: number, u1: number, v0: number, v1: number) => quad(at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1));
+const slab = (u0: number, u1: number, v0: number, v1: number, m = at) => quad(m(u0, v0), m(u1, v0), m(u1, v1), m(u0, v1));
 
-function keys(face: boolean, look: { cap: string; mod: string; side: string; ink: string; hot: string; hots: number[]; lift: number }) {
+function keys(face: boolean, look: { cap: string; mod: string; side: string; ink: string; hot: string; hots: number[]; lift: number }, m2 = at) {
   // Far rows first, so nearer keys overlap them correctly.
   const all = ROWS.flatMap((r) => r).map((k) => ({ k, p: place(k[0], face) })).sort((a, b) => a.p[1] - b.p[1]);
   return all.map(({ k: [vk, l, w], p: [u, v] }) => {
-    const h = w / 2 - 0.07, a = at(u - h, v - 0.42), b = at(u + h, v - 0.42), c = at(u + h, v + 0.42), d = at(u - h, v + 0.42), col = look.hots.includes(vk) ? look.hot : w > 1 && vk !== 32 ? look.mod : look.cap, g = `stroke="${look.side}" fill="${look.side}"`;
-    const m = at(u, v), dx = (at(u + 0.5, v)[0] - at(u - 0.5, v)[0]) / 14, sk = (at(u, v + 0.5)[0] - at(u, v - 0.5)[0]) / 14, dy = (at(u, v + 0.5)[1] - at(u, v - 0.5)[1]) / 14, s = face ? -1 : 1, up = look.lift;
+    const h = w / 2 - 0.07, a = m2(u - h, v - 0.42), b = m2(u + h, v - 0.42), c = m2(u + h, v + 0.42), d = m2(u - h, v + 0.42), col = look.hots.includes(vk) ? look.hot : w > 1 && vk !== 32 ? look.mod : look.cap, g = `stroke="${look.side}" fill="${look.side}"`;
+    const m = m2(u, v), dx = (m2(u + 0.5, v)[0] - m2(u - 0.5, v)[0]) / 14, sk = (m2(u, v + 0.5)[0] - m2(u, v - 0.5)[0]) / 14, dy = (m2(u, v + 0.5)[1] - m2(u, v - 0.5)[1]) / 14, s = face ? -1 : 1, up = look.lift;
     return `<path d="${quad(a, b, c, d)}" ${g} class="ks"/><g class="key" data-k="${vk}"><path d="${quad([a[0], a[1] - up], [b[0], b[1] - up], [c[0], c[1] - up], [d[0], d[1] - up])}" fill="${col}" stroke="${col}"/>${l ? `<text transform="matrix(${f1(s * dx * 100)} 0 ${f1(s * sk * 100)} ${f1(s * dy * 100)} ${f1(m[0] * 100)} ${f1((m[1] - up) * 100)})scale(.01)" y="${l.length > 1 ? 1.8 : 2.9}" font-size="${l.length > 1 ? 5 : 8.4}" fill="${look.hots.includes(vk) ? "#fff" : look.ink}">${l === "\\" ? "\\" : l}</text>` : ""}</g>`;
   }).join("").replace(/matrix\(([-\d.]+) 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)\)scale\(.01\)/g, (_, a, c, d, e, f) => `matrix(${a / 100} 0 ${c / 100} ${d / 100} ${e / 100} ${f / 100})`);
 }
-export interface Look { desk: Desk; mouse: boolean; face: boolean; accent: string; id: string; lid: string }
-const OFF = (d: Desk) => (d === "none" ? 5.4 : d === "laptop" ? 13 : 11.4);
+export interface Look { desk: Desk; mouse: boolean; face: boolean; accent: string; id: string }
+const OFF = (d: Desk) => (d === "none" ? 7.2 : 11.4);
 /** Where the mouse sits: a pet facing us is right-handed, so it is on our left. */
 export const MOUSE = (face: boolean, desk: Desk): P2 => { const u = (face ? -1 : 1) * OFF(desk), p = at(u, 2.3); return p; };
 
@@ -48,15 +53,17 @@ export function drawDesk(k: Look) {
     s += `<g class="kb">${keys(face, dark ? { cap: "#2d3148", mod: "#23273b", side: "#14161f", ink: "#dfe6ff", hot: A, hots: [87, 65, 83, 68, 27], lift: 3.6 } : { cap: "#f4f6ff", mod: "#c3cce6", side: "#8a95ba", ink: "#4a5478", hot: A, hots: [27, 13], lift: 3.4 })}</g>`;
   }
   if (desk === "laptop") {
-    const M = "#d3d9e6", base = slab(-8.3, 8.3, -2.9, 5.5);
-    s += `<path d="${base}" transform="translate(0 5)" fill="#8b94aa" stroke="#8b94aa" stroke-width="7" stroke-linejoin="round"/><path d="${base}" fill="url(#${id}alu)" stroke="${M}" stroke-width="7" stroke-linejoin="round"/><path d="${slab(-2.6, 2.6, -2.6, -0.5)}" fill="#c3cad9" stroke="#aeb7ca" stroke-width="1.4" stroke-linejoin="round"/><path d="${slab(-7.6, 7.6, -0.12, 5.1)}" fill="#59617a" stroke="#59617a" stroke-width="3" stroke-linejoin="round"/><g class="kb">${keys(true, { cap: "#30364a", mod: "#30364a", side: "#1d2130", ink: "#e6ebfb", hot: A, hots: [], lift: 1.6 })}</g>`;
+    const M = "#d3d9e6", base = slab(-8.3, 8.3, -2.9, 5.5, lap), pad = (a: number, b: number) => slab(a, b, -2.62, -0.62, lap);
+    s += `<path d="${base}" transform="translate(0 5)" fill="#8b94aa" stroke="#8b94aa" stroke-width="7" stroke-linejoin="round"/><path d="${base}" fill="url(#${id}alu)" stroke="${M}" stroke-width="7" stroke-linejoin="round"/><path d="${slab(-7.6, 7.6, -0.12, 5.1, lap)}" fill="#59617a" stroke="#59617a" stroke-width="3" stroke-linejoin="round"/>`;
+    // The pet sits across from us, so its left half is on our right.
+    s += `<path d="${pad(-3.3, 3.3)}" fill="#8f99b0" stroke="#8f99b0" stroke-width="4" stroke-linejoin="round"/><g class="pad"><path d="${pad(-3.3, 3.3)}" fill="#dfe4ee" stroke="#dfe4ee" stroke-width="2.600" stroke-linejoin="round"/><path class="mb b0" d="${pad(0.05, 3.25)}" fill="#dfe4ee"/><path class="mb b1" d="${pad(-3.25, -0.05)}" fill="#dfe4ee"/><path class="mb b2" d="${pad(-1.1, 1.1)}" fill="#dfe4ee"/><path d="M${lap(0, -1.15).map(f1).join(" ")}L${lap(0, -0.66).map(f1).join(" ")}" stroke="#aeb7ca" stroke-width="1.2"/></g><g class="kb">${keys(true, { cap: "#30364a", mod: "#30364a", side: "#1d2130", ink: "#e6ebfb", hot: A, hots: [], lift: 1.6 }, lap)}</g>`;
   }
   return s;
 }
 /** The laptop's lid stands between us and the keys, so it is drawn after the paws. */
 export function drawLid(k: Look) {
-  if (k.desk !== "laptop") return ""; const [a, y] = at(-8.45, 5.6), [b] = at(8.45, 5.6), t = y - 35, w = 4, d = `M${f1(a)} ${f1(y)}L${f1(a - w)} ${f1(t)}L${f1(b + w)} ${f1(t)}L${f1(b)} ${f1(y)}Z`;
-  return `<path class="glow" d="M${f1(a)} ${f1(t)}L-86 118H86L${f1(b)} ${f1(t)}Z" fill="url(#${k.id}scr)"/><path d="${d}" transform="translate(0 2.500)" fill="#7d869d" stroke="#7d869d" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="url(#${k.id}lid)" stroke="url(#${k.id}lid)" stroke-width="8" stroke-linejoin="round"/><path d="M${f1(a - w)} ${f1(t - 3.2)}H${f1(b + w)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/>${k.lid ? `<text x="0" y="${f1(y - 11)}" font-size="17" fill="${k.accent}" class="lid">${k.lid}</text>` : `<g transform="translate(0 ${f1(y - 16)})" fill="${k.accent}"><ellipse cy="4" rx="8" ry="6.200"/><circle cx="-9.500" cy="-3" r="3.300"/><circle cx="-3.500" cy="-7.500" r="3.500"/><circle cx="3.500" cy="-7.500" r="3.500"/><circle cx="9.500" cy="-3" r="3.300"/></g>`}`;
+  if (k.desk !== "laptop") return ""; const [a, y] = lap(-8.45, 5.6), [b] = lap(8.45, 5.6), t = y - 25, w = 3, d = `M${f1(a)} ${f1(y)}L${f1(a - w)} ${f1(t)}L${f1(b + w)} ${f1(t)}L${f1(b)} ${f1(y)}Z`;
+  return `<path d="${d}" transform="translate(0 2.500)" fill="#7d869d" stroke="#7d869d" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="url(#${k.id}lid)" stroke="url(#${k.id}lid)" stroke-width="8" stroke-linejoin="round"/><path d="M${f1(a - w)} ${f1(t - 3.2)}H${f1(b + w)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><g transform="translate(0 ${f1(y - 11.5)})scale(.88)" fill="${k.accent}"><ellipse cy="4" rx="8" ry="6.200"/><circle cx="-9.500" cy="-3" r="3.300"/><circle cx="-3.500" cy="-7.500" r="3.500"/><circle cx="3.500" cy="-7.500" r="3.500"/><circle cx="9.500" cy="-3" r="3.300"/></g>`;
 }
 /** Drawn on its own so it can slide. Its buttons point away from the pet. */
 export function drawMouse(k: Look) {
@@ -64,4 +71,4 @@ export function drawMouse(k: Look) {
   const half = (s: number, n: number) => `<path class="mb b${n}" d="M${s * 0.9} ${r * 3}V${r * 23.5}C${s * 9} ${r * 23.5} ${s * 15.4} ${r * 18} ${s * 15.6} ${r * 6}Q${s * 9} ${r * 3} ${s * 0.9} ${r * 3}Z" fill="${c}"/>`;
   return `<g class="mouse" data-x="${f1(x)}" data-y="${f1(y)}"><path d="M0 ${r * 22}C3 ${r * 36} ${-10} ${r * 34} -5 ${r * 52}" fill="none" stroke="${e}" stroke-width="3" stroke-linecap="round"/><path d="M-17 -5C-17 -19 -10 -24 0 -24S17 -19 17 -5V7C17 20 10 26 0 26S-17 20 -17 7Z" transform="translate(0 5)${k.face ? "" : "scale(1 -1)"}" fill="${e}"/><path d="M-17 -5C-17 -19 -10 -24 0 -24S17 -19 17 -5V7C17 20 10 26 0 26S-17 20 -17 7Z"${k.face ? "" : ` transform="scale(1 -1)"`} fill="${g ? "#20243a" : "#dfe5f6"}"/>${half(L0, 0)}${half(-L0, 1)}<rect class="mb b2" x="-2.900" y="${k.face ? 6 : -18}" width="5.800" height="12" rx="2.900" fill="${k.accent}"/>${g ? `<path d="M-11 -11Q0 -19 11 -11" fill="none" stroke="url(#${k.id}rgb)" stroke-width="3" stroke-linecap="round"/>` : ""}</g>`;
 }
-export const deskDefs = (id: string) => `<linearGradient id="${id}rgb" gradientUnits="userSpaceOnUse" x1="-190" y1="0" x2="190" y2="60" spreadMethod="repeat" class="rgb">${["#ff4d8d", "#ffb347", "#6df08a", "#46c8ff", "#9a6bff", "#ff4d8d"].map((c, i) => `<stop offset="${i / 5}" stop-color="${c}"/>`).join("")}</linearGradient><linearGradient id="${id}alu" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9edf6"/><stop offset="1" stop-color="#c5ccdb"/></linearGradient><linearGradient id="${id}lid" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eef1f8"/><stop offset="1" stop-color="#b7bfd1"/></linearGradient><linearGradient id="${id}scr" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#bfe0ff" stop-opacity=".26"/><stop offset="1" stop-color="#bfe0ff" stop-opacity="0"/></linearGradient>`;
+export const deskDefs = (id: string) => `<linearGradient id="${id}rgb" gradientUnits="userSpaceOnUse" x1="-190" y1="0" x2="190" y2="60" spreadMethod="repeat" class="rgb">${["#ff4d8d", "#ffb347", "#6df08a", "#46c8ff", "#9a6bff", "#ff4d8d"].map((c, i) => `<stop offset="${i / 5}" stop-color="${c}"/>`).join("")}</linearGradient><linearGradient id="${id}alu" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9edf6"/><stop offset="1" stop-color="#c5ccdb"/></linearGradient><linearGradient id="${id}lid" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eef1f8"/><stop offset="1" stop-color="#b7bfd1"/></linearGradient><radialGradient id="${id}scr"><stop stop-color="#cfe8ff" stop-opacity=".5"/><stop offset="1" stop-color="#cfe8ff" stop-opacity="0"/></radialGradient>`;

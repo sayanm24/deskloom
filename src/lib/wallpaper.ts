@@ -65,7 +65,7 @@ const css = (o: Opts) => {
 function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined): Handle {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "width:100%;height:100%;display:block";
-  const heavy = item.kind === "shader" ? LIVE[item.src] : undefined;
+  const heavy = item.kind === "shader" ? LIVE[item.src] : item.kind === "living" ? () => import("./live/living").then((m) => ({ default: m.living(item.src) })) : undefined;
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: heavy ? "high-performance" : "low-power" })!;
   let full = false, env = env0, o = item.opts ?? {}, paused = false, dead = false, raf = 0, last = 0, clock = 0, drawn = false;
   const ptr = [0.5, 0.5], raw = [0.5, 0.5], aim = [0.5, 0.5], aud = [0, 0, 0];

@@ -6,7 +6,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - UI only, in a browser with fake Windows side: `npm i`, `npm run dev`
 - Real app on Windows with live reload: `npm install`, `npx tauri dev`
 - Windows installer: `npx tauri build`, output in src-tauri\target\release\bundle\nsis (needs Rust + VS C++ Build Tools)
-- Release: raise `version` in tauri.conf.json, package.json and Cargo.toml, push to main. GitHub Actions (.github/workflows/build.yml) builds the installer and makes the release
+- Release: raise `version` in tauri.conf.json, package.json, package-lock.json and Cargo.toml, write CHANGELOG.md, push a v* branch for the Windows test, then main. GitHub Actions (.github/workflows/build.yml) builds the installer and makes the release
 - From Linux: `npx tauri build --target x86_64-pc-windows-gnu --bundles nsis`
 - Settings live in %APPDATA%\app.deskloom.desktop\config.json
 ## Key files
@@ -18,6 +18,12 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - tools/bake: terrain.c + bake.c + pack.py make public/scenes/peaks; earth.py makes scenes/earth. tools/art.py makes the anime layers. tools/scenes.html + scenes.py paint the 5 older anime scenes
 - tools/shot.py: draw any live scene to a JPEG without the app; tools/pets.html: all pets and moods on one page
 - src/lib/petart.ts: 12 pets, moods, `PetView`. desk.ts: keyboard, laptop, gaming desk, mouse in perspective. clocks.ts, widgets.ts, places.ts (countries)
+- src/lib/live also has 8 space scenes (blackhole, wormhole, galaxy, nebula, saturn, jupiter, sun, pulsar). Their settings are lists in src/lib/live/opts/*, shown by SceneOptions.tsx
+- src/lib/live/living.ts + src-tauri/src/pack.rs + tools/living (README there): living pictures = zip packs with layers, eyes, wind, VFX. The user's own nine pictures are private: never in the repo
+- src-tauri/src/update.rs + Updates tab: checks GitHub releases, verifies SHA-256, installs. CHANGELOG.md is the release text and the in-app news
+- src-tauri/src/pointer.rs, ani.rs, src/lib/cursorart.ts, trails.ts: 67 pointer sets, own picture, trails. petmind.ts (mood rules), petface.ts (faces)
+- tools/smoke.ps1: Windows self-test in GitHub Actions on main and v* branches; pictures in the DeskLoom-self-test artifact
+- tools/bake/galaxy.c + galaxy_pack.py, planets.py make the space maps
 - src/panel: control panel. store.tsx holds `preview` (what is being looked at, not applied)
 - src/lib/types.ts must match config.rs; mock.ts is the fake backend for the browser
 ## Rules
@@ -31,8 +37,9 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [x] 0.2: 4 realistic + 5 anime wallpapers, 12 pets, 7 new widgets, 16 clocks, mouse-movement settings, choose desktop/lock, Ctrl+V and folder import
 - [x] On GitHub (sayanm24/deskloom) with an automatic installer build
 - [x] 0.3: mountains, sea (10 patterns), clouds, Earth rebuilt; 4 layered anime wallpapers; pets redrawn with moods, laptop and gaming desks, sizes, OBS link
-- [ ] Check 0.3 on the PC: speed of the four realistic scenes, lock screen, pet keys and moods, OBS link, now playing
+- [x] 0.4: update tab, 8 space scenes, living picture packs, 30 pet feelings, laptop paws fixed, 67 pointers with trails
+- [ ] Check on the PC (RTX 3050): speed of realistic and space scenes (nebula is heaviest), lock screen, pet keys and moods, pointers and trails, pack import, OBS link, first in-app update
 - [ ] AI depth model; AI generation with the user's own API key
 - [ ] Layered scene editor; community gallery; Android app; RGB lighting
 ## Next
-Fix what 0.3 shows on the PC, then AI depth and AI generation.
+Fix what 0.4 shows on the PC, then AI depth and AI generation.
