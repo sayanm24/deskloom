@@ -3,6 +3,22 @@
 Each version's part becomes its GitHub release text and is shown inside the app, so write it for the people who use DeskLoom.
 Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold** and links below it.
 
+## 0.4.1 - 2026-12-24
+
+### Wallpapers start at once
+- The wallpaper you are looking at is made ready on your desktop while you decide, so it starts moving the moment you click **Set as desktop**.
+- Your current wallpaper keeps moving until the new one is there. Before, everything froze while a new wallpaper started, on our test PC for up to four seconds.
+- The button now shows when a wallpaper is starting and when it is really there. If wallpapers stand still because you paused them or because the PC runs on battery, DeskLoom says so and lets you change it there.
+- The wallpaper no longer stops when the DeskLoom window is maximized, and it wakes up faster after another app covered it.
+
+### Smoother
+- On PCs with two graphics cards, DeskLoom now asks Windows for the faster one. **Settings, Performance** shows which card draws them and lets you choose.
+- A heavy wallpaper adapts to your graphics card within a second instead of stuttering, tries full sharpness again later, and remembers what fits.
+
+### Living pictures
+- A picture pack in your Downloads, Desktop or Documents folder is found by itself. One click on **Add them** puts its wallpapers in your library.
+- Packs with capital letters in their file names can be added.
+
 ## 0.4.0 - 2026-12-24
 
 ### Updates

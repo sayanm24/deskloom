@@ -125,7 +125,7 @@ class Builder:
     def up(s, a, b): x0, y0, x1, y1 = b; return np.clip(cv2.warpAffine(a, np.array([[.5, 0, x0 * .5 - .25], [0, .5, y0 * .5 - .25]], 'f4'), (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE), 0, 1)
     def avif(s, name, a, q, k):
         """Saves a picture unless nothing changed."""
-        p = f'{s.dir}/pack/{name}.avif'
+        name = name.lower(); p = f'{s.dir}/pack/{name}.avif'
         if s.keys.get('avif-' + name) != [k, q] or not os.path.exists(p): save_avif(p, a, q); s.keys['avif-' + name] = [k, q]
         s.used.add(name + '.avif')
 
@@ -170,7 +170,7 @@ class Builder:
         s.shown.append((L['name'], q[::3, ::3], box)); s.entry(L, box, a)
 
     def entry(s, L, box, a):
-        u0, u1 = s.u(box[:2]), s.u(box[2:]); e = dict(name=L['name'], img=L['name'] + '.avif', mesh=L['name'] + '.bin', box=f3([*u0, *u1]), body=L['body'] if L['body'] is not None else -1, shadow=L['shadow'], **L['more'])
+        u0, u1 = s.u(box[:2]), s.u(box[2:]); e = dict(name=L['name'], img=L['name'].lower() + '.avif', mesh=L['name'].lower() + '.bin', box=f3([*u0, *u1]), body=L['body'] if L['body'] is not None else -1, shadow=L['shadow'], **L['more'])
         if L['rim']: e['rim'] = L['rim']
         s.pack['layers'].append(e); s.mesh(L, box, a)
 
@@ -210,8 +210,8 @@ class Builder:
     def write_mesh(s, name, v, cell, nx, ny):
         j, i = np.where(cell); a = j * (nx + 1) + i; t = np.stack([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1], 1).ravel(); used, idx = np.unique(t, return_inverse=True); v = v[used]
         assert len(v) < 65536, 'too many points: use a larger cell'
-        with open(f'{s.dir}/pack/{name}.bin', 'wb') as f: f.write(b'DLM1' + struct.pack('<II', len(v), len(idx)) + v.astype('<f4').tobytes() + idx.ravel().astype('<u2').tobytes())
-        s.used.add(name + '.bin'); s.stats = getattr(s, 'stats', {}); s.stats[name] = (len(v), v)
+        with open(f'{s.dir}/pack/{name.lower()}.bin', 'wb') as f: f.write(b'DLM1' + struct.pack('<II', len(v), len(idx)) + v.astype('<f4').tobytes() + idx.ravel().astype('<u2').tobytes())
+        s.used.add(name.lower() + '.bin'); s.stats = getattr(s, 'stats', {}); s.stats[name] = (len(v), v)
 
     def make_back(s, L, chain):
         l, t, r, b = s.ext; W, H = round(s.pack['w'] * L['res']), round(s.pack['h'] * L['res']); q = cv2.resize(s.cur, (round(s.W * L['res']), round(s.H * L['res'])), interpolation=cv2.INTER_AREA)
@@ -232,7 +232,7 @@ class Builder:
         n = q.shape[1] // 5; f = ss(0, 1, np.linspace(0, 1, n))[None, :, None]; q = np.hstack([q[:, -n:] * (1 - f) + q[:, :n] * f, q[:, n:-n]])  # ends melt into each other
         if L['blur']: r = int(L['blur'] * s.K) | 1; q = cv2.blur(np.hstack([q, q, q]), (r, 1))[:, q.shape[1]:2 * q.shape[1]]
         s.avif(L['name'], q, L['q'], key(q[::5, ::5])); u0, u1 = s.u((x0, y0)), s.u((x1, y1)); s.shown.append((L['name'], np.dstack([q, q[..., 0] * 0 + 255])[::3, ::3], [x0, y0, x1, y1]))
-        s.pack['layers'].append(dict(name=L['name'], img=L['name'] + '.avif', mesh=L['name'] + '.bin', box=f3([*u0, *u1]), body=-1, shadow=0, strip=[round(L['speed'] * s.scale, 5), round(q.shape[1] / q.shape[0] * (u1[1] - u0[1]), 5)]))
+        s.pack['layers'].append(dict(name=L['name'], img=L['name'].lower() + '.avif', mesh=L['name'].lower() + '.bin', box=f3([*u0, *u1]), body=-1, shadow=0, strip=[round(L['speed'] * s.scale, 5), round(q.shape[1] / q.shape[0] * (u1[1] - u0[1]), 5)]))
         s.mesh(dict(name=L['name'], z=L['z'], relief=0, body=None, cell=40), [x0, y0, x1, y1], None)
 
     def finish_all(s, say):

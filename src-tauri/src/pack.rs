@@ -87,11 +87,11 @@ fn read(f: &mut File, e: &Entry, max: u64) -> Option<Vec<u8>> {
     (v.len() as u64 == e.size && c.sum() == e.crc).then_some(v)
 }
 
-/// Only plain lower-case names: no folders, no dots at the start, no Windows device tricks.
+/// Only plain names: no folders, no dots at the start, no Windows device tricks.
 fn plain(n: &str, kinds: &[&str]) -> bool {
     n.split_once('.').is_some_and(|(a, k)| {
-        !a.is_empty() && a.len() <= 40 && kinds.contains(&k) && a.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-    }) && !["con", "nul", "aux", "prn"].contains(&n.split('.').next().unwrap_or(""))
+        !a.is_empty() && a.len() <= 40 && kinds.contains(&k) && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    }) && !["con", "nul", "aux", "prn"].contains(&n.split('.').next().unwrap_or("").to_ascii_lowercase().as_str())
 }
 
 /// Width and height from the start of a picture, without decoding it.
@@ -371,6 +371,14 @@ mod tests {
         assert_eq!((r.unwrap()[0]["name"].as_str(), left.len()), (Some("A"), 1));
         let two = [files(&good(), "a/"), files(&good(), "all/b/")].concat();
         assert_eq!(run(&two, None).0.unwrap().len(), 2);
+        let d = std::env::temp_dir().join(format!("dl-look-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("Two.ZIP"), zip(&two.iter().map(|(n, b)| (n.as_str(), b.clone())).collect::<Vec<_>>(), None)).unwrap();
+        fs::write(d.join("other.zip"), b"not a zip").unwrap();
+        let seen = look(&d);
+        assert_eq!((seen.len(), seen[0]["inside"].as_array().unwrap().len()), (1, 2));
+        assert!(look(&d.join("nowhere")).is_empty());
+        let _ = fs::remove_dir_all(&d);
     }
     #[test]
     fn keeps_the_good_one() {

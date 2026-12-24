@@ -17,7 +17,7 @@ This is an early version. If something breaks, [open an issue](https://github.co
 - **Realistic wallpapers:** a snowy mountain lake whose light really moves across the peaks, a sea with ten wave patterns that flow into each other, a flight above the clouds, and the Earth lit exactly as it is right now, with each country's local time.
 - **Anime wallpapers:** nine scenes. In the four newest, hair, cloth and lanterns move, eyes blink, and it rains or petals fall.
 - **Space wallpapers:** a black hole, a wormhole, a spiral galaxy, a star nursery, Saturn, Jupiter, the Sun and a pulsar.
-- **Living pictures:** import a picture pack in which hair and cloth move, eyes close and open, and snow or petals drift. `tools/living` has the tool and the guide for making your own.
+- **Living pictures:** import a picture pack (one in your Downloads folder is found by itself) in which hair and cloth move, eyes close and open, and snow or petals drift. `tools/living` has the tool and the guide for making your own.
 - **Your own:** add pictures, videos and websites. Click any wallpaper to preview it, then set it as the desktop, the lock screen or both. Windows only allows a still picture on the lock screen.
 - **Create:** turn a flat picture into a moving one with depth, camera movement, and snow, rain, petals or fireflies.
 - **Widgets:** 16 clock designs, now playing, calendar, countdown, sticky note, photo, PC monitor, weather, to-do list, headlines, music bars and a greeting.

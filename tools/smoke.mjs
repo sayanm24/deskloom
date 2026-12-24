@@ -26,6 +26,17 @@ async function open(p) {
 }
 const panel = () => until(async () => (await pages()).find((p) => /^\/(index\.html)?$/.test(p.path)), 60);
 
+/** Clicks a wallpaper and "Set as desktop" like a person would, then checks that it soon moves on the desktop. */
+async function choose(w, name) {
+  await w.run(`document.querySelectorAll("nav [role=tab]")[0].click()`); await nap(1);
+  const main = `document.querySelector(".use .main")`; await w.run(`[...document.querySelectorAll(".tile .face")].find((b) => b.textContent.startsWith("${name}")).click()`); await nap(12);
+  const t = Date.now(); await w.run(`${main}.click()`);
+  if (!(await until(() => w.run(`!/Starting|Set as/.test(${main}.textContent)`), 60))) return fail(`${name} never started on the desktop.`);
+  say(`${name} was on the desktop ${((Date.now() - t) / 1000).toFixed(1)} s after the click.`);
+  const wall = await open((await pages()).find((x) => x.path === "/wall.html")), look = () => wall.run(`new Promise((ok) => requestAnimationFrame(() => { const c = [...document.querySelectorAll("#stage canvas")].pop(), g = c.getContext("webgl2"), d = document.createElement("canvas"); d.width = 320; d.height = 180; requestAnimationFrame(() => { d.getContext("2d").drawImage(c, 0, 0, 320, 180); ok(d.toDataURL("image/png")); }); }))`);
+  const a = await look(); await nap(6); const b = await look(); a === b ? warn(`${name} may be standing still.`) : say(`${name} moves.`); await wall.shot("chosen-" + name.toLowerCase()); wall.close();
+}
+
 async function tour() {
   const p = await panel(); if (!p) return fail("The panel never opened.");
   const w = await open(p), tabs = await until(() => w.run(`[...document.querySelectorAll("nav [role=tab]")].map((t) => t.firstChild.textContent)`).then((t) => t.length && t), 60);
@@ -38,6 +49,7 @@ async function tour() {
     say(`Update check: ${said}`); await w.shot(`tab-${i + 1}-${t.toLowerCase()}-checked`);
   }
   const s = await w.app("get_state"); writeFileSync(`${out}/state.json`, JSON.stringify({ ...s, config: undefined }, null, 1)); say(`Version ${s.version}, ${s.monitors.length} screen(s), notice: ${s.notice ?? "none"}`); if (s.notice) warn(s.notice);
+  await choose(w, "Saturn");
   // The heavy first wallpaper has been seen; now a light one, with the pet and "Start with Windows" on.
   s.config.extras.pet = s.config.settings.autostart = true; for (const m of s.monitors) s.config.screens[m.key] = "b-aurora";
   await w.app("save_config", { config: s.config }); await nap(8);

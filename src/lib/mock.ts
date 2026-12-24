@@ -13,6 +13,7 @@ let cfg: Config = {
 };
 const mons = [{ key: "DISPLAY1", x: 0, y: 0, w: 1920, h: 1080, scale: 1, primary: true }];
 const subs: Record<string, ((v: unknown) => void)[]> = {};
+export const mockEmit = (n: string, v: unknown) => emit(n, v);
 const emit = (n: string, v: unknown) => (subs[n] ?? []).forEach((f) => f(v));
 export const mockListen = async (n: string, f: (v: unknown) => void) => { (subs[n] ??= []).push(f); return () => { subs[n] = subs[n].filter((x) => x !== f); }; };
 // Updates: Check now finds 0.5.0, which then downloads and "installs". Set __mock to see one state on its own.

@@ -24,6 +24,8 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - src-tauri/src/pointer.rs, ani.rs, src/lib/cursorart.ts, trails.ts: 67 pointer sets, own picture, trails. petmind.ts (mood rules), petface.ts (faces)
 - tools/smoke.ps1: Windows self-test in GitHub Actions on main and v* branches; pictures in the DeskLoom-self-test artifact
 - tools/bake/galaxy.c + galaxy_pack.py, planets.py make the space maps
+- Fast start: core.ts begin/later/settle build shaders in the background; wall.ts `prepare` gets the previewed wallpaper ready; Pace in wallpaper.ts adapts the size. Never read shader status or use a program between begin and settle, put it in later()
+- tools/start-times.mjs + "Start times" workflow (push to a `speed*` branch): seconds until each scene moves, with the real Windows shader compiler
 - src/panel: control panel. store.tsx holds `preview` (what is being looked at, not applied)
 - src/lib/types.ts must match config.rs; mock.ts is the fake backend for the browser
 ## Rules
@@ -38,8 +40,9 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [x] On GitHub (sayanm24/deskloom) with an automatic installer build
 - [x] 0.3: mountains, sea (10 patterns), clouds, Earth rebuilt; 4 layered anime wallpapers; pets redrawn with moods, laptop and gaming desks, sizes, OBS link
 - [x] 0.4: update tab, 8 space scenes, living picture packs, 30 pet feelings, laptop paws fixed, 67 pointers with trails
+- [x] 0.4.1: wallpapers start at once, faster graphics card on two-card PCs, packs found in Downloads
 - [ ] Check on the PC (RTX 3050): speed of realistic and space scenes (nebula is heaviest), lock screen, pet keys and moods, pointers and trails, pack import, OBS link, first in-app update
 - [ ] AI depth model; AI generation with the user's own API key
 - [ ] Layered scene editor; community gallery; Android app; RGB lighting
 ## Next
-Fix what 0.4 shows on the PC, then AI depth and AI generation.
+Fix what 0.4.1 shows on the PC, then AI depth and AI generation.
