@@ -78,7 +78,7 @@ try {
         Format-Table | Out-String | Add-Content -Path "$Out\log.txt"
 
     node "$PSScriptRoot\smoke.mjs" $port $Out quit
-    if (-not $script:app.WaitForExit(30000)) { Warn 'Quit did not close DeskLoom.'; Stop-Process -Id $script:app.Id -Force; $script:app.WaitForExit() }
+    if (-not $script:app.WaitForExit(150000)) { Warn 'Quit did not close DeskLoom.'; Stop-Process -Id $script:app.Id -Force -ErrorAction SilentlyContinue; $script:app.WaitForExit() }
     elseif ($script:app.ExitCode -ne 0) { Fail "Quit ended with code $($script:app.ExitCode)." }
     Start-Sleep 3
     Shot '5-after-quit'

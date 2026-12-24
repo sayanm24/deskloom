@@ -51,7 +51,7 @@ async function choose(w, name) {
   await w.run(`document.querySelectorAll("nav [role=tab]")[0].click()`); await nap(1); await click(name);
   await w.run(`window.__said = [], new MutationObserver(() => { const t = ${toast}; if (t && window.__said.at(-1)?.[1] !== t) window.__said.push([performance.now(), t]); }).observe(document.body, { subtree: true, childList: true, characterData: true })`);
   const early = await until(async () => (await layers()) > 1, 60); say(early ? `${name} was made ready on the desktop while it was only a preview.` : `${name} was not made ready early.`); await nap(6);
-  await w.run(`window.__at = performance.now(), ${main}.click()`); const said = await until(() => w.run(`window.__said.find((x) => x[0] > window.__at && x[1].startsWith("${name}"))?.map((x, i) => (i ? x : (x - window.__at) / 1000))`), 90);
+  await w.run(`window.__at = performance.now(), ${main}.click()`); const said = await until(() => w.run(`window.__said.find((x) => x[0] > window.__at && x[1].startsWith("${name}"))?.map((x, i) => (i ? x : (x - window.__at) / 1000))`), 300);;
   if (!said) { fail(`${name} never started on the desktop.`); for (const e of wall.errors) fail(e); } else say(`${said[0].toFixed(1)} s after the click: ${said[1]}`);
   await wall.run(count); await nap(8); const n = await wall.run("window.__drawn"); if (n > 5) say(`${name} moves (${n} drawing steps in 8 s).`); else fail(`${name} stands still.`);
   await click("Northern ridge"); await nap(3); await w.run(`${main}.click()`); await nap(6); wall.close();

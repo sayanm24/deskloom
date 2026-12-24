@@ -68,7 +68,7 @@ export function Stage({ choosing, animate }: { choosing: boolean; animate(i: Ite
   const tell = useRef((_: { id: string; key: string; error: string | null }) => {});
   tell.current = (r) => { if (!starting || r.id !== starting || r.key !== (cfg.span ? mons.find((m) => m.primary)?.key ?? screen : screen)) return; setStarting(""); const x = cfg.library.find((i) => i.id === r.id)?.name ?? "It"; say(r.error ? `${x}: ${r.error}` : paused || status ? `${x} is on your desktop, but it stands still because DeskLoom is paused.` : `${x} is on your desktop.`); };
   useEffect(() => { const u = listen<{ id: string; key: string; error: string | null }>("wall-ready", (r) => tell.current(r)); return () => { u.then((f) => f()); }; }, []);
-  useEffect(() => { if (!starting) return; const t = setTimeout(() => { setStarting(""); say("This wallpaper is slow to start on this PC. It will appear when it is ready."); }, 30000); return () => clearTimeout(t); }, [starting]);
+  useEffect(() => { if (!starting) return; const t = setTimeout(() => { say("This wallpaper is slow to start on this PC. It will appear when it is ready."); }, 30000); return () => clearTimeout(t); }, [starting]);
   const play = () => { if (paused) invoke("control", { action: "pause" }); else save((c) => { c.settings.battery = false; }); };
   const lock = async () => {
     setBusy(true); const m = mons.find((x) => x.primary) ?? mons[0];
