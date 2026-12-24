@@ -35,11 +35,11 @@ async function trail(w) {
   const s = await w.app("get_state"); Object.assign(s.config.extras.trail, { kind: "comet", click: "ripple" }); await w.app("save_config", { config: s.config });
   const at = await until(async () => (await pages()).find((x) => x.path === "/trail.html"), 40), note = await w.run(`document.querySelector(".toast")?.textContent ?? ""`);
   if (!at) return fail(`The trail window never opened. ${note}`);
-  const t = await open(at); await nap(4); await t.run(count);
-  const ps = `Add-Type -Name M -Namespace U -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, int e);'; 'moving'; $i = 0; $end = (Get-Date).AddSeconds(70); while ((Get-Date) -lt $end) { $i++; $s = if (($i % 80) -lt 40) { 14 } else { -14 }; [U.M]::mouse_event(1, $s, [int]($s / 2), 0, 0); if ($i % 30 -eq 0) { [U.M]::mouse_event(32, 0, 0, 0, 0); [U.M]::mouse_event(64, 0, 0, 0, 0) }; Start-Sleep -Milliseconds 12 }`;
+  const t = await open(at); await nap(4); await until(() => t.run(`document.readyState === "complete" && !!document.getElementById("c")`), 60); await t.run(count);
+  const ps = `Add-Type -Name M -Namespace U -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, int e);'; 'moving'; $i = 0; $end = (Get-Date).AddSeconds(300); while ((Get-Date) -lt $end) { $i++; $s = if (($i % 80) -lt 40) { 14 } else { -14 }; [U.M]::mouse_event(1, $s, [int]($s / 2), 0, 0); if ($i % 30 -eq 0) { [U.M]::mouse_event(32, 0, 0, 0, 0); [U.M]::mouse_event(64, 0, 0, 0, 0) }; Start-Sleep -Milliseconds 12 }`;
   await w.app("control", { action: "pause" }); // PowerShell needs a minute to start while everything is drawn without a graphics card
   const p = spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true }), told = []; for (const o of [p.stdout, p.stderr]) o.on("data", (d) => told.push(String(d).trim())); p.on("exit", (c) => told.push(`ended ${c}`));
-  const drawn = await until(() => t.run("window.__drawn > 60"), 240); await w.app("control", { action: "pause" }); if (!drawn) say(`Mouse helper: ${told.join(" | ").slice(0, 600)}; drawn ${await t.run("window.__drawn")}`); p.kill();
+  const drawn = await until(async () => (await t.run("window.__drawn")) === undefined ? t.run(count).then(() => false) : t.run("window.__drawn > 60"), 240); await w.app("control", { action: "pause" }); if (!drawn) say(`Mouse helper: ${told.join(" | ").slice(0, 600)}; drawn ${await t.run("window.__drawn")}`); p.kill();
   if (!drawn) fail("The trail draws nothing."); else say("The trail and click effects draw.");
   for (const e of t.errors) fail(`Trail: ${e}`); t.close();
 }
