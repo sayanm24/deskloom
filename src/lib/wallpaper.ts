@@ -96,6 +96,7 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
     if (!gl) throw new Error("Graphics acceleration is turned off on this PC.");
     if (heavy) {
       const alive = () => !dead; resize(); begin(gl); const make = (await heavy()).default; if (dead) return;
+      resize(); // only now on the page, so only now its real size, which decides how fine the pictures are
       const e = await make(gl, o as Record<string, unknown>); await settle(gl, alive); if (dead) return;
       // The slow first steps in small bites, so a wallpaper that is already running does not stutter.
       while (e.warm && !dead && !e.warm(frame(6, 0))) { gl.flush(); await breath(); } if (dead) return; eng = e;

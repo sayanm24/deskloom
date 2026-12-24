@@ -59,9 +59,10 @@ export function Stage({ choosing, animate }: { choosing: boolean; animate(i: Ite
   const filt = (n: string) => (v: number) => edit((i) => { i.opts.filter = { ...i.opts.filter, [n]: v }; });
   const scene = item?.kind === "scene", onDesk = !!item && item.id === current?.id && (!!cfg.screens[screen] || !chosen), web = item?.kind === "web", n = mons.findIndex((m) => m.key === screen) + 1;
   const desk = () => { setStarting(item.id); save((c) => { for (const m of c.span ? mons : mons.filter((m) => m.key === screen)) c.screens[m.key] = item.id; }); };
+  // "Nothing" waits a little: a wallpaper that was just chosen must not be thrown away before the screen takes it.
   // The preview is running, so the screen can get the same wallpaper ready and start it the moment it is chosen.
   const keys = (cfg.span ? mons : mons.filter((m) => m.key === screen)).map((m) => m.key).join("\n"), ahead = chosen && !onDesk && !web && drawn === chosen.id ? chosen.id : null;
-  useEffect(() => { const t = setTimeout(() => invoke("prepare", { id: ahead, keys: keys.split("\n") }).catch(() => {}), ahead ? 350 : 0); return () => clearTimeout(t); }, [ahead, keys]);
+  useEffect(() => { const t = setTimeout(() => invoke("prepare", { id: ahead, keys: keys.split("\n") }).catch(() => {}), ahead ? 350 : 1500); return () => clearTimeout(t); }, [ahead, keys]);
   useEffect(() => () => { invoke("prepare", { id: null, keys: [] }).catch(() => {}); }, []);
   // The screen answers when the new wallpaper is really there.
   const tell = useRef((_: { id: string; key: string; error: string | null }) => {});

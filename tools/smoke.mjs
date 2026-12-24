@@ -31,9 +31,10 @@ async function choose(w, name) {
   const click = (n) => w.run(`[...document.querySelectorAll(".tile .face")].find((b) => b.textContent.startsWith("${n}")).click()`), main = `document.querySelector(".use .main")`, toast = `document.querySelector(".toast")?.textContent ?? ""`;
   const wall = await open((await pages()).find((x) => x.path === "/wall.html")), layers = () => wall.run(`document.querySelectorAll("#stage canvas").length`);
   await w.run(`document.querySelectorAll("nav [role=tab]")[0].click()`); await nap(1); await click(name);
+  await w.run(`window.__said = [], new MutationObserver(() => { const t = ${toast}; if (t && window.__said.at(-1)?.[1] !== t) window.__said.push([performance.now(), t]); }).observe(document.body, { subtree: true, childList: true, characterData: true })`);
   const early = await until(async () => (await layers()) > 1, 60); say(early ? `${name} was made ready on the desktop while it was only a preview.` : `${name} was not made ready early.`); await nap(6);
-  const t = Date.now(); await w.run(`${main}.click()`); const said = await until(() => w.run(toast).then((x) => x.startsWith(name) && x), 90);
-  if (!said) { fail(`${name} never started on the desktop.`); for (const e of wall.errors) fail(e); } else say(`After ${((Date.now() - t) / 1000).toFixed(1)} s: ${said}`);
+  await w.run(`window.__at = performance.now(), ${main}.click()`); const said = await until(() => w.run(`window.__said.find((x) => x[0] > window.__at && x[1].startsWith("${name}"))?.map((x, i) => (i ? x : (x - window.__at) / 1000))`), 90);
+  if (!said) { fail(`${name} never started on the desktop.`); for (const e of wall.errors) fail(e); } else say(`${said[0].toFixed(1)} s after the click: ${said[1]}`);
   await wall.shot("chosen-1"); await nap(8); await wall.shot("chosen-2");
   if (readFileSync(`${out}/chosen-1.png`).equals(readFileSync(`${out}/chosen-2.png`))) fail(`${name} stands still.`); else say(`${name} moves.`);
   await click("Northern ridge"); await nap(3); await w.run(`${main}.click()`); await nap(6); wall.close();
@@ -52,7 +53,7 @@ async function tour() {
   }
   const s = await w.app("get_state"); writeFileSync(`${out}/state.json`, JSON.stringify({ ...s, config: undefined }, null, 1)); say(`Version ${s.version}, ${s.monitors.length} screen(s), notice: ${s.notice ?? "none"}`); if (s.notice) warn(s.notice);
   // The heavy first wallpaper has been seen; now a light one, with the pet and "Start with Windows" on.
-  s.config.extras.pet = s.config.settings.autostart = true; for (const m of s.monitors) s.config.screens[m.key] = "b-aurora";
+  s.config.extras.pet = s.config.settings.autostart = true; for (const m of s.monitors) s.config.screens[m.key] = "b-aurora"; Object.assign(s.config.settings, { fps: 24, quality: 0.5 }); // no graphics card here
   await w.app("save_config", { config: s.config }); await nap(8);
   await choose(w, "Lantern festival");
   const all = await pages(); say("Pages: " + all.map((x) => x.path).join(", "));

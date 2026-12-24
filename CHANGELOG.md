@@ -13,6 +13,7 @@ Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold
 
 ### Smoother
 - On PCs with two graphics cards, DeskLoom now asks Windows for the faster one. **Settings, Performance** shows which card draws them and lets you choose.
+- Living pictures, the sea and the Earth are drawn with their full-size pictures. By mistake, 0.4.0 used the small ones meant for previews.
 - A heavy wallpaper adapts to your graphics card within a second instead of stuttering, tries full sharpness again later, and remembers what fits.
 
 ### Living pictures
