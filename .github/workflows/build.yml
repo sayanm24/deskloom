@@ -52,10 +52,20 @@ jobs:
         run: |
           n="$(node -p "require('./src-tauri/tauri.conf.json').version")"
           v="v$n"
-          if gh release view "$v" >/dev/null 2>&1; then echo "$v is already released"; exit 0; fi
+          again=""
+          if gh release view "$v" >/dev/null 2>&1; then
+            # A commit with "[same version]" in its first line repairs a version that is already out.
+            if git log -1 --format=%s | grep -qF "[same version]"; then again=1; else echo "$v is already released"; exit 0; fi
+          fi
           notes=(--generate-notes)
           if [ -f CHANGELOG.md ]; then
             awk -v n="$n" '{ sub(/\r$/, "") } /^## / { on = ($2 == n); next } on' CHANGELOG.md > notes.md
             if grep -q '[^[:space:]]' notes.md; then notes=(--notes-file notes.md); else echo "::warning::CHANGELOG.md says nothing about $n, so GitHub writes the notes"; fi
+          fi
+          if [ -n "$again" ]; then
+            gh release upload "$v" src-tauri/target/release/bundle/nsis/*.exe --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$v" -f sha="$GITHUB_SHA" -F force=true
+            [ -s notes.md ] && gh release edit "$v" --notes-file notes.md
+            exit 0
           fi
           gh release create "$v" src-tauri/target/release/bundle/nsis/*.exe --target "$GITHUB_SHA" --title "DeskLoom $v" "${notes[@]}" --prerelease

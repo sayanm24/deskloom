@@ -6,6 +6,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - UI only, in a browser with fake Windows side: `npm i`, `npm run dev`
 - Real app on Windows with live reload: `npm install`, `npx tauri dev`
 - Windows installer: `npx tauri build`, output in src-tauri\target\release\bundle\nsis (needs Rust + VS C++ Build Tools)
+- Repair a version that is out: put "[same version]" in the first line of the commit on main
 - Release: raise `version` in tauri.conf.json, package.json, package-lock.json and Cargo.toml, write CHANGELOG.md, push a v* branch for the Windows test, then main. GitHub Actions (.github/workflows/build.yml) builds the installer and makes the release
 - From Linux: `npx tauri build --target x86_64-pc-windows-gnu --bundles nsis`
 - Settings live in %APPDATA%\app.deskloom.desktop\config.json
@@ -40,6 +41,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [x] On GitHub (sayanm24/deskloom) with an automatic installer build
 - [x] 0.3: mountains, sea (10 patterns), clouds, Earth rebuilt; 4 layered anime wallpapers; pets redrawn with moods, laptop and gaming desks, sizes, OBS link
 - [x] 0.4: update tab, 8 space scenes, living picture packs, 30 pet feelings, laptop paws fixed, 67 pointers with trails
+- Every window must get its browser arguments from web_args() in main.rs
 - [x] 0.4.1: wallpapers start at once, faster graphics card on two-card PCs, packs found in Downloads
 - [ ] Check on the PC (RTX 3050): speed of realistic and space scenes (nebula is heaviest), lock screen, pet keys and moods, pointers and trails, pack import, OBS link, first in-app update
 - [ ] AI depth model; AI generation with the user's own API key

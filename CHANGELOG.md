@@ -20,6 +20,10 @@ Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold
 - A picture pack in your Downloads, Desktop or Documents folder is found by itself. One click on **Add them** puts its wallpapers in your library.
 - Packs with capital letters in their file names can be added.
 
+### Repaired on the evening of 24 December
+- Trails and click effects start again. If you see "The trail could not start", install 0.4.1 once more.
+- After clicking through several wallpapers quickly, the older ones kept running underneath and slowed everything down. Now only the last one runs.
+
 ## 0.4.0 - 2026-12-24
 
 ### Updates

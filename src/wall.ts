@@ -4,7 +4,7 @@ import { WidgetLayer } from "./lib/widgets";
 import { itemFor, type Config, type Item, type Mon } from "./lib/types";
 
 const stage = document.getElementById("stage")!, overlay = document.getElementById("widgets")!;
-let cfg: Config, mon: Mon, all: Mon[], cur: Handle | null = null, sig = "", optSig = "", paused = false, layer: WidgetLayer;
+let cfg: Config, mon: Mon, all: Mon[], cur: Handle | null = null, shown: Handle | null = null, sig = "", optSig = "", paused = false, layer: WidgetLayer;
 let lockTimer = 0;
 /** The wallpaper that is being looked at in the panel, made ready here so that it starts at once when it is chosen. */
 let next: { sig: string; h: Handle; timer: number } | null = null;
@@ -34,11 +34,13 @@ function show(force = false) {
   if (!item) return;
   const s = sigOf(item), os = JSON.stringify(item.opts);
   if (force || s !== sig) {
-    const old = cur; sig = s; optSig = os;
+    // One that is replaced before it could appear goes away at once; the one on the screen stays until the new one is there.
+    if (cur !== shown) cur?.destroy();
+    const old = shown; sig = s; optSig = os;
     const got = !force && next?.sig === s ? next : null; if (got) { clearTimeout(got.timer); next = null; } else prepare(null);
     const h = (cur = got?.h ?? mount(stage, item, { ...env(), poster: !old })), wrap = h.el.parentElement!; if (got) { h.opts(item.opts); h.env(env()); stage.append(wrap); }
     wrap.style.opacity = old ? "0" : "1"; wrap.style.transition = "opacity .5s";
-    const done = () => { if (cur !== h) return; wrap.style.opacity = "1"; h.pause(paused); setTimeout(() => old?.destroy(), 550); };
+    const done = () => { if (cur !== h) return; wrap.style.opacity = "1"; h.pause(paused); shown = h; if (old !== h) setTimeout(() => old?.destroy(), 550); };
     const tell = (error: string | null) => { if (cur === h) invoke("wall_ready", { id: item.id, key: mon.key, error }).catch(() => {}); };
     h.ready.then(() => { done(); tell(null); syncLock(h); }, (e: Error) => { done(); tell(e.message); const p = document.createElement("p"); p.textContent = `${item.name}: ${e.message}`; p.style.cssText = "position:absolute;inset:auto 0 12%;text-align:center;color:#cdd5e6;font:18px 'Rethink Sans Variable',sans-serif"; wrap.append(p); });
   } else { cur?.env(env()); if (os !== optSig) { optSig = os; cur?.opts(item.opts); } }

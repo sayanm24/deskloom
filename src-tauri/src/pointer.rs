@@ -253,7 +253,14 @@ pub fn sync(app: &AppHandle) {
         let p = PANES.lock().unwrap();
         p.len() == mons.len() && p.iter().zip(&mons).all(|(p, m)| p.mon == *m && unsafe { IsWindow(Some(win(p.hwnd))) }.as_bool())
     };
-    if !same {
+    // When Windows says no, wait before asking again instead of repeating the message all the time.
+    static REST: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut rest = REST.lock().unwrap();
+    if !on {
+        *rest = None;
+    }
+    if !same && rest.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
+        *rest = None;
         let old = std::mem::take(&mut *PANES.lock().unwrap());
         for w in old.iter().filter_map(|p| app.get_webview_window(&p.label)) {
             let _ = w.destroy();
@@ -261,7 +268,10 @@ pub fn sync(app: &AppHandle) {
         for (i, m) in mons.iter().enumerate() {
             match open(app, m, i) {
                 Ok(p) => PANES.lock().unwrap().push(p),
-                Err(e) => crate::notice(app, format!("The trail could not start on {}: {e}", m.key)),
+                Err(e) => {
+                    *rest = Some(Instant::now());
+                    crate::notice(app, format!("The trail could not start on {}: {e}", m.key))
+                }
             }
         }
     }
@@ -311,7 +321,7 @@ fn open(app: &AppHandle, m: &Mon, i: usize) -> Result<Pane, String> {
         .focused(false)
         .focusable(false)
         .visible(false)
-        .additional_browser_args(crate::WEB_ARGS)
+        .additional_browser_args(&crate::web_args())
         .build()
         .map_err(|e| e.to_string())?;
     w.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;

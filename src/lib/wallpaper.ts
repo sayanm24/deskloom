@@ -71,10 +71,11 @@ class Pace {
   constructor(item: Item, private keep: boolean) { this.key = `pace:${item.kind === "shader" ? item.src : item.id}`; try { const v = JSON.parse(localStorage.getItem(this.key) ?? "0"); if (keep && v.at > Date.now() - 6048e5) this.scale = Math.min(1, Math.max(0.4, +v.scale || 1)); } catch { /* starts at full size */ } }
   private save() { if (this.keep) try { localStorage.setItem(this.key, JSON.stringify({ scale: this.scale, at: Date.now() })); } catch { /* only a hint */ } }
   tick(gap: number, want: number, now: number) {
+    const low = this.keep ? 0.4 : 0.5; // the preview is small already
     if (gap > 3000) { this.gaps = []; return; } this.since ||= now; this.gaps.push(gap); want = Math.max(want, 16.7);
     const n = this.gaps.length, mid = () => [...this.gaps].sort((a, b) => a - b)[n >> 1];
     // Very slow shows after a few frames; a little slow needs a longer look.
-    if (n >= (gap > 120 ? 6 : 45)) { const m = mid(); this.gaps = []; if (m > want * 1.6 && this.scale > 0.4) { this.scale = Math.max(0.4, this.scale * Math.max(0.6, Math.sqrt((want * 1.15) / m))); this.since = now; this.save(); return; } }
+    if (n >= (gap > 120 ? 6 : 45)) { const m = mid(); this.gaps = []; if (m > want * 1.6 && this.scale > low) { this.scale = Math.max(low, this.scale * Math.max(0.6, Math.sqrt((want * 1.15) / m))); this.since = now; this.save(); return; } }
     if (this.scale < 1 && this.tries < 2 && now - this.since > (this.tries ? 300000 : 20000)) { this.tries++; this.since = now; this.scale = Math.min(1, this.scale * 1.35); this.gaps = []; this.save(); }
   }
 }
