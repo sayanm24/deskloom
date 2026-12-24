@@ -1,6 +1,6 @@
 // Looks inside the running app through the port that smoke.ps1 opens, like a browser's developer tools.
 // node tools/smoke.mjs PORT FOLDER tour|quit
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const [port, out, what] = process.argv.slice(2), nap = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
 let bad = 0;
 const say = (t) => { console.log(t); appendFileSync(`${out}/log.txt`, `  ${t}\n`); }, warn = (t) => { say(t); console.log("::warning::" + t); }, fail = (t) => { bad = 1; say(t); console.log("::error::" + t); };
@@ -28,13 +28,15 @@ const panel = () => until(async () => (await pages()).find((p) => /^\/(index\.ht
 
 /** Clicks a wallpaper and "Set as desktop" like a person would, then checks that it soon moves on the desktop. */
 async function choose(w, name) {
-  await w.run(`document.querySelectorAll("nav [role=tab]")[0].click()`); await nap(1);
-  const main = `document.querySelector(".use .main")`; await w.run(`[...document.querySelectorAll(".tile .face")].find((b) => b.textContent.startsWith("${name}")).click()`); await nap(12);
-  const t = Date.now(); await w.run(`${main}.click()`);
-  if (!(await until(() => w.run(`!/Starting|Set as/.test(${main}.textContent)`), 60))) return fail(`${name} never started on the desktop.`);
-  say(`${name} was on the desktop ${((Date.now() - t) / 1000).toFixed(1)} s after the click.`);
-  const wall = await open((await pages()).find((x) => x.path === "/wall.html")), look = () => wall.run(`new Promise((ok) => requestAnimationFrame(() => { const c = [...document.querySelectorAll("#stage canvas")].pop(), g = c.getContext("webgl2"), d = document.createElement("canvas"); d.width = 320; d.height = 180; requestAnimationFrame(() => { d.getContext("2d").drawImage(c, 0, 0, 320, 180); ok(d.toDataURL("image/png")); }); }))`);
-  const a = await look(); await nap(6); const b = await look(); a === b ? warn(`${name} may be standing still.`) : say(`${name} moves.`); await wall.shot("chosen-" + name.toLowerCase()); wall.close();
+  const click = (n) => w.run(`[...document.querySelectorAll(".tile .face")].find((b) => b.textContent.startsWith("${n}")).click()`), main = `document.querySelector(".use .main")`, toast = `document.querySelector(".toast")?.textContent ?? ""`;
+  const wall = await open((await pages()).find((x) => x.path === "/wall.html")), layers = () => wall.run(`document.querySelectorAll("#stage canvas").length`);
+  await w.run(`document.querySelectorAll("nav [role=tab]")[0].click()`); await nap(1); await click(name);
+  const early = await until(async () => (await layers()) > 1, 60); say(early ? `${name} was made ready on the desktop while it was only a preview.` : `${name} was not made ready early.`); await nap(6);
+  const t = Date.now(); await w.run(`${main}.click()`); const said = await until(() => w.run(toast).then((x) => x.startsWith(name) && x), 90);
+  if (!said) { fail(`${name} never started on the desktop.`); for (const e of wall.errors) fail(e); } else say(`After ${((Date.now() - t) / 1000).toFixed(1)} s: ${said}`);
+  await wall.shot("chosen-1"); await nap(8); await wall.shot("chosen-2");
+  if (readFileSync(`${out}/chosen-1.png`).equals(readFileSync(`${out}/chosen-2.png`))) fail(`${name} stands still.`); else say(`${name} moves.`);
+  await click("Northern ridge"); await nap(3); await w.run(`${main}.click()`); await nap(6); wall.close();
 }
 
 async function tour() {
@@ -49,10 +51,10 @@ async function tour() {
     say(`Update check: ${said}`); await w.shot(`tab-${i + 1}-${t.toLowerCase()}-checked`);
   }
   const s = await w.app("get_state"); writeFileSync(`${out}/state.json`, JSON.stringify({ ...s, config: undefined }, null, 1)); say(`Version ${s.version}, ${s.monitors.length} screen(s), notice: ${s.notice ?? "none"}`); if (s.notice) warn(s.notice);
-  await choose(w, "Saturn");
   // The heavy first wallpaper has been seen; now a light one, with the pet and "Start with Windows" on.
   s.config.extras.pet = s.config.settings.autostart = true; for (const m of s.monitors) s.config.screens[m.key] = "b-aurora";
   await w.app("save_config", { config: s.config }); await nap(8);
+  await choose(w, "Lantern festival");
   const all = await pages(); say("Pages: " + all.map((x) => x.path).join(", "));
   if (!all.some((x) => x.path === "/wall.html")) fail("There is no wallpaper window."); if (!all.some((x) => x.path === "/pet.html")) fail("The pet did not open.");
   for (const [i, x] of all.filter((x) => /wall|pet/.test(x.path)).entries()) {
