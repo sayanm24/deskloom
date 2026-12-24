@@ -46,8 +46,8 @@ function moment(f: Frame) {
   lon = ((((lon + 180) % 360) + 360) % 360) - 180; return { view, home, when, lat, lon, sun: subsolar(when) };
 }
 const make: Make = async (gl) => {
-  floats(gl); const [day, mx, rel, moon, stars] = await Promise.all([picture(gl, "/scenes/earth/day.avif", { repeat: true }), picture(gl, "/scenes/earth/mix.avif", { repeat: true }), picture(gl, "/scenes/earth/relief.avif", { repeat: true }), picture(gl, "/scenes/earth/moon.avif", { repeat: true }), picture(gl, "/scenes/earth/stars.avif", { repeat: true })]);
-  const n3 = noise3(gl, 64, 4), p = prog(gl, FS), out = prog(gl, OUT), copy = prog(gl, COPY); let hdr: Target | null = null, bl: Target | null = null; void sunColour;
+  floats(gl); const n3 = noise3(gl, 64, 4), p = prog(gl, FS), out = prog(gl, OUT), copy = prog(gl, COPY); let hdr: Target | null = null, bl: Target | null = null; void sunColour;
+  const [day, mx, rel, moon, stars] = await Promise.all([picture(gl, "/scenes/earth/day.avif", { repeat: true }), picture(gl, "/scenes/earth/mix.avif", { repeat: true }), picture(gl, "/scenes/earth/relief.avif", { repeat: true }), picture(gl, "/scenes/earth/moon.avif", { repeat: true }), picture(gl, "/scenes/earth/stars.avif", { repeat: true })]);
   return {
     label(f) {
       if (f.opts.label === false) return ""; const m = moment(f), pl: Place | undefined = m.view === "home" || m.view === "year" ? m.home : m.view === "day" ? undefined : nearest(m.lat / 0.42 * 0.8, m.lon) ?? nearest(m.lat, m.lon);

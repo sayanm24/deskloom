@@ -1,6 +1,6 @@
 // A black hole with a hot gas disc. Every pixel follows the true path of light around a Schwarzschild hole:
 // the paths are worked out once and kept in a table, so edges stay sharp at any size. Lengths are in hole radii.
-import { clamp, drop, FILM, floats, HEAD, mix, norm, pass, picture, prog, target, wrap, type GL, type Make, type Prog, type Target, type Tex } from "./core";
+import { clamp, drop, FILM, floats, HEAD, later, mix, norm, pass, picture, prog, target, wrap, type GL, type Make, type Prog, type Target, type Tex } from "./core";
 
 /** Colour of a glowing body at a temperature, at even brightness. */
 export const HEAT = `vec3 heat(float t){vec3 c=vec3(1.,exp(.555-4000./t),exp(1.56-10430./t));return c/dot(c,vec3(.2126,.7152,.0722));}`;
@@ -122,8 +122,8 @@ const MILKY = (() => { const c = norm([-0.9, -0.3, -0.2]), t = [0, 0.75, 0.66], 
 /** Heat of the gas at the inner rim, the coldest it gets, then a dye (red, green, blue, strength). */
 const LOOK: Record<string, number[]> = { real: [6900, 1500, 1, 1, 1, 1.1], ember: [4300, 1500, 1, 1, 1, 1.1], gold: [5600, 3300, 1, 0.95, 0.62, 1.15], blue: [17000, 8200, 0.8, 0.95, 1.12, 2.2], violet: [12000, 5400, 0.86, 0.55, 1.28, 1.6] };
 const make: Make = async (gl) => {
-  floats(gl); const [band] = await Promise.all([picture(gl, "/scenes/space/bh-band.avif", { repeat: true })]), [path, exit] = paths(gl), p = prog(gl, FS), out = prog(gl, OUT), bloom = new Bloom(gl);
-  const gas = target(gl, 2048, 1024, { repeat: true, mip: true }); { const g = prog(gl, GAS); g.use(); pass(gl, gas); gl.deleteProgram(g.p); gl.bindTexture(gl.TEXTURE_2D, gas.tex[0].t); gl.generateMipmap(gl.TEXTURE_2D); const a = gl.getExtension("EXT_texture_filter_anisotropic"); if (a) gl.texParameterf(gl.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
+  floats(gl); const g = prog(gl, GAS), p = prog(gl, FS), out = prog(gl, OUT), bloom = new Bloom(gl), [path, exit] = paths(gl), band = await picture(gl, "/scenes/space/bh-band.avif", { repeat: true });
+  const gas = target(gl, 2048, 1024, { repeat: true, mip: true }); later(gl, () => { g.use(); pass(gl, gas); gl.deleteProgram(g.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gas.tex[0].t); gl.generateMipmap(gl.TEXTURE_2D); const a = gl.getExtension("EXT_texture_filter_anisotropic"); if (a) gl.texParameterf(gl.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 16); });
   let hdr: Target | null = null, clock = -1, swing = 0;
   return {
     draw(f) {

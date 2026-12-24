@@ -11,6 +11,15 @@ function Key({ label, v, set }: { label: string; v: string; set(v: string): void
     set([e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.code.replace(/^(Key|Digit|Arrow)/, "")].filter(Boolean).join("+")); e.currentTarget.blur();
   }}>{on ? "Press keys, Backspace to clear" : v || "None"}</button></div>;
 }
+/** The graphics card that draws the wallpapers, as Windows names it. */
+let named = "";
+function card() {
+  if (!named) {
+    const g = document.createElement("canvas").getContext("webgl2"), x = g?.getExtension("WEBGL_debug_renderer_info"), n = g && x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : "", m = (/^ANGLE \([^,]*, (.*?)(?: \(0x| Direct3D|,)/.exec(n)?.[1] ?? n).trim(); g?.getExtension("WEBGL_lose_context")?.loseContext();
+    named = !n ? "Graphics acceleration is turned off, so moving wallpapers can't be drawn. Update the driver of your graphics card." : /SwiftShader|Basic Render|llvmpipe/i.test(n) ? "Windows draws without your graphics card now, so moving wallpapers will be very slow. Update the driver of your graphics card." : `Drawing with ${m}. This choice matters only on PCs with two graphics cards.`;
+  }
+  return named;
+}
 export function Settings() {
   const { cfg, save, say, version } = useApp(), s = cfg.settings, [city, setCity] = useState(s.weather.city), [feed, setFeed] = useState(s.newsUrl);
   const set = (p: Partial<Config["settings"]>) => save((c) => { Object.assign(c.settings, p); });
@@ -23,6 +32,8 @@ export function Settings() {
       <Switch label="Pause on battery" on={s.battery} set={(v) => set({ battery: v })} />
       <Pick label="Frame rate" v={String(s.fps)} set={(v) => set({ fps: +v })} of={[["24", "24"], ["30", "30"], ["60", "60"]]} />
       <Pick label="Sharpness" v={String(s.quality)} set={(v) => set({ quality: +v })} of={[["0.5", "Light on the GPU"], ["0.75", "Balanced"], ["1", "Full"]]} />
+      <Pick label="Graphics card" v={s.gpu ?? "fast"} set={(v) => { set({ gpu: v }); say("Quit DeskLoom from its icon near the clock and open it again to change the graphics card."); }} of={[["fast", "Fastest"], ["saver", "Power saving"]]} />
+      <p className="hint">{card()}</p>
     </Group>
     <Group title="Mouse movement">
       <Switch label="Wallpapers follow the mouse" note="Turns the tracking off everywhere. The wallpaper itself keeps moving." on={s.motion.on} set={(on) => set({ motion: { ...s.motion, on } })} />

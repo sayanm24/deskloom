@@ -202,11 +202,12 @@ function scene(f: Frame) {
   return { ro, S, tan, cx: cx - mx * 0.012, cy: cy - my * 0.012, roll, Z, behind, low, under, ar, h };
 }
 const OVER = HEAD + `uniform sampler2D uI;out vec4 o;void main(){o=texture(uI,uv);}`;
-const make: Make = async (gl) => {
-  floats(gl); const rp = (n: string, o = {}) => picture(gl, `/scenes/saturn/${n}`, o);
+const make: Make = async (gl, first) => {
+  floats(gl); let ice: Ice | null = first.view === "low" ? new Ice(gl) : null; const n3 = noise3(gl, 64, 4), p = prog(gl, FS), dev = prog(gl, DEVELOP), small = prog(gl, SMALL), over = prog(gl, OVER);
+  const rp = (n: string, o = {}) => picture(gl, `/scenes/saturn/${n}`, o);
   const [map, lit, dark, tau, moons, turb, stars] = await Promise.all([rp("planet.avif", { repeat: true, srgb: true }), rp("ring-lit.png", { srgb: true }), rp("ring-dark.png", { srgb: true }), rp("ring-depth.png"), rp("moons.avif", { repeat: true }), picture(gl, "/scenes/jupiter/turb.avif", { repeat: true }), picture(gl, "/scenes/earth/stars.avif", { repeat: true })]);
   gl.bindTexture(gl.TEXTURE_2D, turb.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-  const n3 = noise3(gl, 64, 4), p = prog(gl, FS), dev = prog(gl, DEVELOP), small = prog(gl, SMALL), over = prog(gl, OVER); let hdr: Target | null = null, bl: Target | null = null, ice: Ice | null = null;
+  let hdr: Target | null = null, bl: Target | null = null;
   return {
     draw(f) {
       const s = scene(f), b = basis(s.Z, s.roll), o = f.opts, sp = Number(o.speed ?? 0.5) * 2, F = unit([-s.Z[0], 0, -s.Z[2]]), R = cross(F, [0, 1, 0]);

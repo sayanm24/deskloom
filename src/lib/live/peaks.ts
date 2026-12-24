@@ -52,8 +52,8 @@ void main(){vec2 q=im(uv);vec3 d=ray(q);vec3 c=texture(uScene,uv).rgb;float cov=
 export const PEAK_TIMES: Record<string, number> = { dawn: 0.075, morning: 0.17, noon: 0.42, evening: 0.86, dusk: 0.955, night: 1.62 };
 const make: Make = async (gl) => {
   floats(gl);
-  const [C, N, L, D] = await Promise.all(["color", "normal", "light", "depth"].map((n) => picture(gl, `/scenes/peaks/${n}.avif`)));
   const n3 = noise3(gl, 64, 4), sky = new Sky(gl), vol = prog(gl, VOL), land = prog(gl, LAND), out = prog(gl, OUT);
+  const [C, N, L, D] = await Promise.all(["color", "normal", "light", "depth"].map((n) => picture(gl, `/scenes/peaks/${n}.avif`)));
   let a: Target | null = null, b: Target | null = null, sc: Target | null = null, fr = 0;
   return {
     draw(f) {

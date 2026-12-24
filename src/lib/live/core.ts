@@ -1,7 +1,7 @@
 // Shared parts of the realistic wallpapers: render passes, 3D noise, a physical sky and film-like colour.
 export type GL = WebGL2RenderingContext;
 export interface Frame { t: number; dt: number; w: number; h: number; x: number; y: number; opts: Record<string, unknown>; now: Date; still: boolean }
-export interface Engine { draw(f: Frame): void; /** Text shown over the picture, if any. */ label?(f: Frame): string }
+export interface Engine { draw(f: Frame): void; /** Does a part of the slow work before the first picture; true when all is done. */ warm?(f: Frame): boolean; /** Text shown over the picture, if any. */ label?(f: Frame): string }
 export type Make = (gl: GL, opts: Record<string, unknown>) => Promise<Engine>;
 
 const VS = `#version 300 es
@@ -17,14 +17,31 @@ export interface Prog { use(): Prog; f(n: string, ...v: number[]): Prog; i(n: st
 export interface Tex { t: WebGLTexture; kind: number }
 export interface Target { tex: Tex[]; fb: WebGLFramebuffer; w: number; h: number }
 
+// While a wallpaper starts, the graphics driver builds all its programs side by side in the background and nothing waits
+// for them, so whatever is already on the screen keeps moving. Drawing that needs a finished program is put off with later().
+interface Start { check: { p: WebGLProgram; test(): void }[]; jobs: (() => void)[] }
+const starts = new WeakMap<GL, Start>(), COMPLETION = 0x91b1;
+export const begin = (gl: GL) => { if (gl.getExtension("KHR_parallel_shader_compile")) starts.set(gl, { check: [], jobs: [] }); };
+export const later = (gl: GL, f: () => void) => { const s = starts.get(gl); if (s) s.jobs.push(f); else f(); };
+export const breath = (ms = 0) => new Promise<void>((ok) => setTimeout(ok, ms));
+/** Waits, without blocking, until everything begun since begin() is built. */
+export async function settle(gl: GL, alive: () => boolean) {
+  const s = starts.get(gl); if (!s) return;
+  for (const { p } of s.check) while (alive() && !gl.isContextLost() && !gl.getProgramParameter(p, COMPLETION)) await breath(6);
+  starts.delete(gl); if (!alive()) return; for (const { test } of s.check) test();
+  for (const f of s.jobs) { if (!alive()) return; f(); gl.flush(); await breath(); }
+}
+/** Waits until the graphics card has really drawn what it was given. */
+export async function drained(gl: GL, alive: () => boolean, most = 6000) {
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); const end = performance.now() + most;
+  while (alive() && !gl.isContextLost() && performance.now() < end && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) await breath(6); gl.deleteSync(s);
+}
+
 export function prog(gl: GL, fs: string, vs = VS): Prog {
-  const p = gl.createProgram()!;
-  for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-    const sh = gl.createShader(k)!; gl.shaderSource(sh, s); gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error((gl.getShaderInfoLog(sh) ?? "shader error").slice(0, 300));
-    gl.attachShader(p, sh);
-  }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? "link error");
+  const p = gl.createProgram()!, sh = ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const).map(([k, s]) => { const x = gl.createShader(k)!; gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; });
+  gl.linkProgram(p);
+  const test = () => { if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error((sh.map((x) => gl.getShaderInfoLog(x)).join("") || gl.getProgramInfoLog(p) || "shader error").slice(0, 300)); sh.forEach((x) => gl.deleteShader(x)); };
+  const st = starts.get(gl); if (st) st.check.push({ p, test }); else test();
   const c = new Map<string, WebGLUniformLocation | null>(), u = (n: string) => { if (!c.has(n)) c.set(n, gl.getUniformLocation(p, n)); return c.get(n)!; };
   const o: Prog = { p, use: () => { gl.useProgram(p); return o; }, i: (n, v) => { gl.uniform1i(u(n), v); return o; }, m3: (n, m) => { gl.uniformMatrix3fv(u(n), false, m); return o; }, m4: (n, m) => { gl.uniformMatrix4fv(u(n), false, m); return o; },
     f: (n, ...v) => { (v.length === 1 ? gl.uniform1f(u(n), v[0]) : v.length === 2 ? gl.uniform2f(u(n), v[0], v[1]) : v.length === 3 ? gl.uniform3f(u(n), v[0], v[1], v[2]) : gl.uniform4f(u(n), v[0], v[1], v[2], v[3])); return o; },
@@ -46,12 +63,21 @@ export const drop = (gl: GL, t?: Target | null) => { if (t) { t.tex.forEach((x) 
 export function pass(gl: GL, to: Target | null, w?: number, h?: number) { gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fb ?? null); gl.viewport(0, 0, to?.w ?? w!, to?.h ?? h!); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 export const mips = (gl: GL, t: Tex) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(t.kind, t.t); gl.generateMipmap(t.kind); };
 export const floats = (gl: GL) => { if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("This graphics card can't draw this wallpaper."); gl.getExtension("OES_texture_float_linear"); };
+/** Size of a PNG or AVIF picture, read from its first bytes. */
+function sizeOf(b: ArrayBuffer): [number, number] {
+  const d = new DataView(b); if (b.byteLength > 24 && d.getUint32(0) === 0x89504e47) return [d.getUint32(16), d.getUint32(20)];
+  let w = 0, h = 0; for (let i = 0, n = Math.min(b.byteLength, 8192) - 16; i < n; i++) if (d.getUint32(i) === 0x69737065) { w = Math.max(w, d.getUint32(i + 8)); h = Math.max(h, d.getUint32(i + 12)); } return [w, h];
+}
+/** Opens a picture on another thread, ready to hand to the graphics card, smaller if `fit` says so. */
+export async function bitmap(src: string, missing: string, fit: (w: number, h: number) => number, o: ImageBitmapOptions): Promise<ImageBitmap> {
+  const r = await fetch(src).catch(() => null); if (!r?.ok) throw new Error(missing); const b = await r.arrayBuffer(), [w, h] = sizeOf(b), k = w && h ? Math.min(1, fit(w, h)) : 1;
+  return createImageBitmap(new Blob([b], { type: r.headers.get("content-type") || "image/avif" }), { colorSpaceConversion: "none", ...o, ...(k < 1 ? { resizeWidth: Math.max(2, Math.round(w * k)), resizeHeight: Math.max(2, Math.round(h * k)), resizeQuality: "high" as const } : {}) }).catch(() => { throw new Error(missing); });
+}
 export async function picture(gl: GL, src: string, o: { repeat?: boolean; srgb?: boolean } = {}): Promise<Tex> {
-  const i = new Image(); i.src = src; await i.decode().catch(() => { throw new Error("A picture for this wallpaper is missing. Reinstall DeskLoom to get it back."); });
-  const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   // A small preview has no use for an 8K map.
-  const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.canvas.width < 1200 ? 2048 : 8192); let px: TexImageSource = i; if (i.width > most) { const c = document.createElement("canvas"); c.width = most; c.height = Math.round((i.height * most) / i.width); c.getContext("2d")!.drawImage(i, 0, 0, c.width, c.height); px = c; }
-  gl.texImage2D(gl.TEXTURE_2D, 0, o.srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.canvas.width < 1200 ? 2048 : 8192), px = await bitmap(src, "A picture for this wallpaper is missing. Reinstall DeskLoom to get it back.", (w) => most / w, { imageOrientation: "flipY", premultiplyAlpha: "none" });
+  const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, o.srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px); px.close();
   gl.generateMipmap(gl.TEXTURE_2D); wrap(gl, gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR); if (o.repeat) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   const a = gl.getExtension("EXT_texture_filter_anisotropic"); if (a) gl.texParameterf(gl.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   return { t, kind: gl.TEXTURE_2D };
@@ -67,10 +93,12 @@ float wo(vec3 p,float n){p*=n;vec3 i=floor(p),f=fract(p);float d=9.;for(int z=-1
 float gr(vec3 i,vec3 f,vec3 c,float n){return dot(h(i+c,n)*2.-1.,f-c);}
 float pe(vec3 p,float n){p*=n;vec3 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);vec2 e=vec2(0,1);return mix(mix(mix(gr(i,f,e.xxx,n),gr(i,f,e.yxx,n),u.x),mix(gr(i,f,e.xyx,n),gr(i,f,e.yyx,n),u.x),u.y),mix(mix(gr(i,f,e.xxy,n),gr(i,f,e.yxy,n),u.x),mix(gr(i,f,e.xyy,n),gr(i,f,e.yyy,n),u.x),u.y),u.z);}
 void main(){vec3 p=vec3(uv,uZ);float s=0.,a=.5,n=uB;for(int i=0;i<4;i++){s+=a*pe(p,n);n*=2.;a*=.5;}s=clamp(s*1.1+.5,0.,1.);
-float w1=wo(p,uB),w2=wo(p,uB*2.),w3=wo(p,uB*4.),w=w1*.625+w2*.25+w3*.125;o=vec4(clamp((s-(w-1.))/(2.-w),0.,1.)*.5+w*.5,w1,w2*.6+w3*.4,s);}`).use().f("uB", base);
-  const fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N);
+float w1=wo(p,uB),w2=wo(p,uB*2.),w3=wo(p,uB*4.),w=w1*.625+w2*.25+w3*.125;o=vec4(clamp((s-(w-1.))/(2.-w),0.,1.)*.5+w*.5,w1,w2*.6+w3*.4,s);}`);
+  later(gl, () => {
+  const fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); p.use().f("uB", base);
   for (let z = 0; z < N; z++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, z); p.f("uZ", (z + 0.5) / N); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  gl.deleteFramebuffer(fb); gl.deleteProgram(p.p); gl.bindTexture(gl.TEXTURE_3D, t); gl.generateMipmap(gl.TEXTURE_3D); return { t, kind: gl.TEXTURE_3D };
+  gl.deleteFramebuffer(fb); gl.deleteProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, t); gl.generateMipmap(gl.TEXTURE_3D);
+  }); return { t, kind: gl.TEXTURE_3D };
 }
 
 /** Real air: blue scatters, sunsets turn red, all from the same few constants. Distances in km. */

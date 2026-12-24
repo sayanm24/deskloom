@@ -88,8 +88,8 @@ function eye(inc: number, az: number, roll: number) {
   return [...X.map((v, i) => v * cr + Y[i] * sr), ...X.map((v, i) => -v * sr + Y[i] * cr), sa * si, -ca * si, ci];
 }
 const make: Make = async (gl) => {
-  floats(gl); const [disc, form] = await Promise.all(["disc", "form"].map((n) => picture(gl, `/scenes/space/gx-${n}.avif`))), n3 = noise3(gl, 64, 4);
-  const main = prog(gl, FS), stars = prog(gl, STARF, STARV), sky = prog(gl, SKYF, SKYV), copy = prog(gl, COPY), out = prog(gl, OUT), none = gl.createVertexArray();
+  floats(gl); const main = prog(gl, FS), stars = prog(gl, STARF, STARV), sky = prog(gl, SKYF, SKYV), copy = prog(gl, COPY), out = prog(gl, OUT), none = gl.createVertexArray();
+  const [disc, form] = await Promise.all(["disc", "form"].map((n) => picture(gl, `/scenes/space/gx-${n}.avif`))), n3 = noise3(gl, 64, 4);
   let hdr: Target | null = null, bl: Target | null = null, go = 0, last = -1;
   return {
     draw(f) {

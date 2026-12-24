@@ -240,6 +240,27 @@ pub fn import(zip: &Path, library: &Path) -> Result<Vec<Value>, String> {
     Ok(done)
 }
 
+/// The packs lying in a folder: where, and the key and name of every wallpaper in them.
+pub fn look(dir: &Path) -> Vec<Value> {
+    let Ok(d) = fs::read_dir(dir) else { return vec![] };
+    let zips = d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip"))).take(200);
+    zips.filter_map(|p| {
+        let mut f = File::open(&p).ok()?;
+        let all = list(&mut f)?;
+        let mut names: Vec<_> = all.keys().filter(|n| (*n == "pack.json" || n.ends_with("/pack.json")) && n.matches('/').count() <= 2).cloned().collect();
+        names.sort_unstable();
+        if names.is_empty() || names.len() > 40 {
+            return None;
+        }
+        let inside: Vec<Value> = names.iter().filter_map(|n| {
+            let v: Value = serde_json::from_slice(&read(&mut f, &all[n], 4 * MB)?).ok()?;
+            check(&v).ok()?;
+            Some(json!({ "key": v["id"].as_str().filter(|k| !k.is_empty())?, "name": v["name"].as_str()? }))
+        }).collect();
+        (!inside.is_empty()).then(|| json!({ "path": p.to_string_lossy(), "folder": dir.file_name().map(|n| n.to_string_lossy().into_owned()), "inside": inside }))
+    }).collect()
+}
+
 fn one(f: &mut File, all: &HashMap<String, Entry>, dir: &str, library: &Path) -> Result<Value, String> {
     let mut get = |n: &str, max: u64| all.get(&format!("{dir}{n}")).ok_or(format!("{n} is missing")).and_then(|e| read(f, e, max).ok_or(format!("{n} is damaged or too large")));
     let text = get("pack.json", 4 * MB)?;

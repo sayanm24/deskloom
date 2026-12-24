@@ -40,9 +40,12 @@ const WEB_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProt
 --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling \
 --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 /// tools/smoke.ps1 puts a port in DESKLOOM_DEBUG so the self-test can look inside the pages.
+/// The faster graphics card, on PCs that have two. Read once at the start, because the arguments must never differ.
+static FAST_GPU: AtomicBool = AtomicBool::new(true);
 fn web_args() -> String {
+    let base = if FAST_GPU.load(Relaxed) { format!("{WEB_ARGS} --force_high_performance_gpu") } else { WEB_ARGS.to_string() };
     let port = std::env::var("DESKLOOM_DEBUG").ok().and_then(|p| p.parse::<u16>().ok());
-    port.map_or(WEB_ARGS.into(), |p| format!("{WEB_ARGS} --remote-debugging-port={p}"))
+    port.map_or(base.clone(), |p| format!("{base} --remote-debugging-port={p}"))
 }
 
 #[derive(Clone, Serialize)]
@@ -112,8 +115,10 @@ fn update(app: &AppHandle, f: impl FnOnce(&mut Config)) {
     if let Err(e) = c.save(&cfg_path(app)) {
         notice(app, format!("Settings could not be saved: {e}"));
     }
-    apply(app, &c);
+    // The windows first: nothing below may delay a new wallpaper.
+    allow_library(app, &c);
     let _ = app.emit("config", &c);
+    apply(app, &c);
 }
 
 fn apply(app: &AppHandle, c: &Config) {
@@ -317,7 +322,9 @@ fn supervise(app: AppHandle) {
         if due {
             next(&app);
         }
-        thread::sleep(Duration::from_millis(600));
+        // Look more often while something stands still, so that it moves again the moment it can be seen.
+        let still = sh.walls.lock().unwrap().iter().any(|w| w.paused);
+        thread::sleep(Duration::from_millis(if still { 200 } else { 600 }));
     }
 }
 
@@ -464,6 +471,25 @@ fn wall_info(app: AppHandle, window: WebviewWindow) -> Value {
     let walls = sh.walls.lock().unwrap();
     let me = walls.iter().find(|w| w.label == window.label());
     json!({ "wall": me, "all": walls.iter().map(|w| w.mon.clone()).collect::<Vec<_>>(), "config": *sh.cfg.lock().unwrap() })
+}
+
+/// The panel is showing this wallpaper: let the screens get it ready, so that it starts at once when it is chosen.
+#[tauri::command]
+fn prepare(app: AppHandle, id: Option<String>, keys: Vec<String>) {
+    let _ = app.emit("prepare", json!({ "id": id, "keys": keys }));
+}
+
+/// A screen says that its new wallpaper is there and moving, or why not.
+#[tauri::command]
+fn wall_ready(app: AppHandle, id: String, key: String, error: Option<String>) {
+    let _ = app.emit_to("panel", "wall-ready", json!({ "id": id, "key": key, "error": error }));
+}
+
+/// Wallpaper packs waiting in the folders where downloads usually end up. Only looks at the list of names inside each zip.
+#[tauri::command]
+async fn find_packs(app: AppHandle) -> Vec<Value> {
+    let p = app.path();
+    [p.download_dir(), p.desktop_dir(), p.document_dir()].into_iter().flatten().flat_map(|d| pack::look(&d)).collect()
 }
 
 /// Scrolling over the pet resizes it.
@@ -640,7 +666,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![
-            get_state, wall_info, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets, import_pack,
+            get_state, wall_info, wall_ready, prepare, find_packs, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets, import_pack,
             set_lock_image, fetch_feed, open_url, list_folder, stats::system_stats, stats::now_playing, pointer::set_pointer, pointer::read_pointer,
             update::app::update_status, update::app::update_check, update::app::update_seen, update::app::update_get, update::app::update_cancel, update::app::update_install
         ])
@@ -655,6 +681,7 @@ fn main() {
         .setup(|app| {
             let h = app.handle().clone();
             let c = Config::load(&cfg_path(&h));
+            FAST_GPU.store(c.settings.gpu != "saver", Relaxed);
             *app.state::<Shared>().cfg.lock().unwrap() = c.clone();
             apply(&h, &c);
 

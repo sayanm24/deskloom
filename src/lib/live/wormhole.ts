@@ -48,7 +48,7 @@ const ease = (x: number) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15)
 const GAL = (() => { const c = norm([-0.98, -0.16, -0.12]), t = [0, 0.55, 0.83], k = c[1] * t[1] + c[2] * t[2], y = norm(sum(t, 1, c, -k)), z = cross(c, y); return [0, 1, 2].flatMap((i) => [c[i], y[i], z[i]]); })();
 const HUE: Record<string, number> = { amber: 0, rose: -0.5, teal: 2.55, violet: -1.45 };
 const make: Make = async (gl) => {
-  floats(gl); const [band, neb] = await Promise.all([picture(gl, "/scenes/space/bh-band.avif", { repeat: true }), picture(gl, "/scenes/space/bh-nebula.avif", { repeat: true })]), n3 = noise3(gl, 64, 4), p = prog(gl, FS), out = prog(gl, OUT), bloom = new Bloom(gl);
+  floats(gl); const n3 = noise3(gl, 64, 4), p = prog(gl, FS), out = prog(gl, OUT), bloom = new Bloom(gl), [band, neb] = await Promise.all([picture(gl, "/scenes/space/bh-band.avif", { repeat: true }), picture(gl, "/scenes/space/bh-nebula.avif", { repeat: true })]);
   let hdr: Target | null = null, clock = -1;
   return {
     draw(f) {

@@ -9,12 +9,12 @@ import { at, readMesh, readPack, readPicture, table } from "./living/pack";
 const LEVELS = 5;
 export const living = (src: string): Make => async (gl, first) => {
   floats(gl); const p = await readPack(src), small = gl.canvas.width < 1200 && !first.view ? 0.5 : 1;
+  const layer = prog(gl, LAYER_FS, LAYER_VS), eye = p.eyes.length ? prog(gl, EYE_FS, LAYER_VS) : null, down = prog(gl, DOWN), up = prog(gl, UP), final = prog(gl, FINAL), fx = new Effects(gl, p);
   const [layers, eyes, maps, relief] = await Promise.all([
     Promise.all(p.layers.map(async (l) => ({ l, img: await readPicture(gl, at(src, l.img), small, !!l.strip), mesh: await readMesh(gl, at(src, l.mesh)), flow: l.flow ? await readPicture(gl, at(src, l.flow), 1) : null }))),
     Promise.all(p.eyes.map(async (e) => ({ e, img: await readPicture(gl, at(src, e.img), 1), mesh: await readMesh(gl, at(src, e.mesh)), lids: table(gl, e.lids.length, 1, new Float32Array(e.lids.flat())) }))),
     p.maps ? readPicture(gl, at(src, p.maps), 1) : null, p.relief ? readPicture(gl, at(src, p.relief), 1) : null,
   ]);
-  const layer = prog(gl, LAYER_FS, LAYER_VS), eye = p.eyes.length ? prog(gl, EYE_FS, LAYER_VS) : null, down = prog(gl, DOWN), up = prog(gl, UP), final = prog(gl, FINAL), fx = new Effects(gl, p);
   const wind = new Wind(p), hair = new Strands(p), gazes = Array.from({ length: Math.max(1, p.bodies.length) }, (_, i) => new Gaze(p.blinks ?? {}, i)), bends = table(gl, 64, hair.rows, hair.data), aspect = p.w / p.h, g = p.grade, named = (n?: string) => layers.find((x) => x.l.name === n);
   let main: Target | null = null, chain: Target[] = [], back: Target[] = [], last = -9, air = 0, mx = 0;
   const std = (o: Record<string, unknown>, k: string) => { const s = p.settings.find((x) => x.k === k), v = o[k] ?? s?.d ?? 0.5; return typeof v === "boolean" ? +v : Number(v); };

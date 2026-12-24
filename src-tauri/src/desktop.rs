@@ -162,6 +162,12 @@ pub fn covered(mons: &[Mon], mode: &str) -> Vec<bool> {
         if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
             return true.into();
         }
+        // Our own panel never stops the wallpaper: it should already move when the panel is put away.
+        let mut owner = 0u32;
+        GetWindowThreadProcessId(h, Some(&mut owner));
+        if owner == std::process::id() {
+            return true.into();
+        }
         let ex = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
         // Click-through and tool windows are overlays (GPU overlays, screen recorders), not apps.
         if ex & (WS_EX_TRANSPARENT.0 | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0 {

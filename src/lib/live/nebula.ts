@@ -133,15 +133,16 @@ function world(gl: GL, n3: ReturnType<typeof noise3>) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, ((i % NX) + NX) % NX); gl.viewport(0, 0, NZ, NY);
     light.use().tex("uM", 0, m.tex[0]).f("uD1", Math.cos(ELEV), Math.sin(ELEV)).f("uD2", -0.8, 0.6); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  return { t: { t, kind: gl.TEXTURE_3D }, /** Build what is missing for a camera at x. */ at(x: number, pil: number) {
+  return { t: { t, kind: gl.TEXTURE_3D }, /** Build what is missing for a camera at x. */ at(x: number, pil: number, most = NX) {
     const a = Math.floor(x / DX) - NX / 2 + 24, b = a + NX, s = String(pil); if (s !== sig || a > to || b < from || a < from) { sig = s; from = a; to = a; }
-    for (; to < b; to++) slice(to, pil); from = Math.max(from, a);
+    for (; to < b && most-- > 0; to++) slice(to, pil); from = Math.max(from, a); return to >= b;
   } };
 }
 const make: Make = async (gl) => {
   floats(gl); const n3 = noise3(gl, 128, 4), ring = world(gl, n3), march = prog(gl, VOL), back = prog(gl, BACK), stars = prog(gl, STARF, STARV), keep = prog(gl, KEEP), jets = prog(gl, JETF, JETV), beams = prog(gl, RAYS), join = prog(gl, JOIN), copy = prog(gl, COPY), out = prog(gl, OUT), none = gl.createVertexArray();
   let cur: Target | null = null, a: Target | null = null, b: Target | null = null, hdr: Target | null = null, bk: Target | null = null, bl: Target | null = null, ry: Target | null = null, fr = 0, go = 0, last = -1, prev: number[] = [];
   return {
+    warm: (f) => ring.at(f.t * Number(f.opts.speed ?? 0.5) * 0.11 + 6, mix(0.3, 0.94, Number(f.opts.pillars ?? 0.5)), 16),
     draw(f) {
       const o = f.opts, T = f.t, sp = Number(o.speed ?? 0.5) * 0.11, dx = last < 0 || f.still ? 0 : f.dt * sp; go = last < 0 || f.still ? T * sp + 6 : go + dx; last = T;
       const ar = f.w / f.h, tan = 0.46 * Math.min(1, 1.9 / ar) * Math.max(1, (1.2 / ar) ** 0.35), W = Math.round(Math.min(f.w, f.w > 2000 ? 1280 : 960)), H = Math.round((W * f.h) / f.w), hw = Math.min(f.w, 2560), hh = Math.round((hw * f.h) / f.w), fresh = !a || a.w !== hw || a.h !== hh;

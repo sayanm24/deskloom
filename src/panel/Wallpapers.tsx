@@ -22,6 +22,7 @@ export async function still(item: Item, w: number, hh: number): Promise<string> 
   } finally { h.destroy(); d.remove(); }
 }
 
+interface Waiting { path: string; folder: string; inside: { key: string; name: string }[] }
 export function Wallpapers() {
   const { cfg, mons, screen, save, say, preview, setPreview } = useApp(), [tab, setTab] = useState<"all" | "real" | "space" | "anime" | "art" | "mine">("all"), [site, setSite] = useState(""), [busy, setBusy] = useState(0), [over, setOver] = useState(false);
   const current = itemFor(cfg, screen)?.id, n = cfg.library.filter((i) => i.rot).length;
@@ -61,6 +62,11 @@ export function Wallpapers() {
     const u = getCurrentWebview().onDragDropEvent((e) => { const t = e.payload.type; setOver(t === "enter" || t === "over"); if (e.payload.type === "drop") add(e.payload.paths); });
     return () => { u.then((f) => f()); };
   });
+  // A pack that was just downloaded is offered here, so nobody has to look for the file.
+  const [packs, setPacks] = useState<Waiting[]>([]), [no, setNo] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("packs-no") ?? "[]"); } catch { return []; } });
+  useEffect(() => { const f = () => invoke<Waiting[]>("find_packs").then((p) => setPacks(p ?? []), () => {}); f(); addEventListener("focus", f); return () => removeEventListener("focus", f); }, []);
+  const have = new Set(cfg.library.map((i) => i.opts?.pack).filter(Boolean)), offers = packs.map((p) => ({ ...p, inside: p.inside.filter((x) => !have.has(x.key)) })).filter((p) => p.inside.length && !no.includes(p.path)).sort((a, b) => b.inside.length - a.inside.length), offer = offers[0];
+  const later = () => { const n = [...no, ...offers.map((p) => p.path)]; setNo(n); try { localStorage.setItem("packs-no", JSON.stringify(n.slice(-40))); } catch { /* asked again next time */ } };
   const browse = async () => { const p = await open({ multiple: true, filters: [{ name: "Wallpapers", extensions: ["mp4", "webm", "mov", "m4v", "gif", "jpg", "jpeg", "png", "webp", "avif", "bmp", "html", "htm", "zip"] }] }); if (p) add(Array.isArray(p) ? p : [p]); };
   const folder = async () => { const p = await open({ directory: true }); if (typeof p === "string") { const f = await invoke<string[]>("list_folder", { path: p }); f.length ? add(f) : say("No pictures or videos were found in that folder."); } };
   useEffect(() => { // Ctrl+V: a picture copied in a browser lands straight in the library
@@ -80,6 +86,7 @@ export function Wallpapers() {
   return <>
     <Group title="Your wallpapers" side={<div className="side"><button className="quiet" onClick={folder}>Add folder</button><button className="main" onClick={browse}>Add files</button></div>}>
       <Pick<"all" | "real" | "space" | "anime" | "art" | "mine"> label="Show" v={tab} set={setTab} of={[["all", "All"], ["real", "Realistic"], ["space", "Space"], ["anime", "Anime"], ["art", "Abstract"], ["mine", "Yours"]]} />
+      {offer && <div className="found" role="status"><div><b>{offer.inside.length > 1 ? `${offer.inside.length} living pictures are waiting` : `${offer.inside[0].name} is waiting`}</b><p>{offer.folder ? `Found in your ${offer.folder} folder` : "Found on this PC"}{offer.inside.length > 1 && `: ${offer.inside.slice(0, 3).map((x) => x.name).join(", ")}${offer.inside.length > 3 ? ` and ${offer.inside.length - 3} more` : ""}`}</p></div><button className="quiet" onClick={later}>Not now</button><button className="main" disabled={busy > 0} onClick={() => add([offer.path])}>{busy > 0 ? "Adding…" : offer.inside.length > 1 ? "Add them" : "Add it"}</button></div>}
       <div className={"grid" + (over ? " drop" : "")}>
         {list.map((i) => <div key={i.id} className={"tile" + (i.id === shown ? " on" : "")}>
           <button className="face" onClick={() => setPreview(i.id)} aria-pressed={i.id === shown} style={i.thumb ? { backgroundImage: `url("${url(i.thumb)}")` } : undefined}>{!i.thumb && <em>{i.kind === "web" ? "Web page" : ""}</em>}<span>{i.name}{(i.id === current || i.id === cfg.lock) && <small>{[i.id === current && "Desktop", i.id === cfg.lock && "Lock screen"].filter(Boolean).join(" and ")}</small>}</span></button>

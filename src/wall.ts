@@ -1,11 +1,13 @@
 import { invoke, listen } from "./lib/api";
 import { mount, type Env, type Handle } from "./lib/wallpaper";
 import { WidgetLayer } from "./lib/widgets";
-import { itemFor, type Config, type Mon } from "./lib/types";
+import { itemFor, type Config, type Item, type Mon } from "./lib/types";
 
 const stage = document.getElementById("stage")!, overlay = document.getElementById("widgets")!;
 let cfg: Config, mon: Mon, all: Mon[], cur: Handle | null = null, sig = "", optSig = "", paused = false, layer: WidgetLayer;
 let lockTimer = 0;
+/** The wallpaper that is being looked at in the panel, made ready here so that it starts at once when it is chosen. */
+let next: { sig: string; h: Handle; timer: number } | null = null;
 
 const env = (): Env => ({ fit: cfg.fit, fps: cfg.settings.fps, quality: cfg.settings.quality, volume: cfg.settings.volume, muted: cfg.settings.muted || !mon.primary && cfg.span, track: cfg.settings.motion, place: cfg.settings.weather });
 
@@ -17,17 +19,28 @@ function frame() {
   s.cssText = `position:absolute;overflow:hidden;left:${(x0 - mon.x) / k}px;top:${(y0 - mon.y) / k}px;width:${(x1 - x0) / k}px;height:${(y1 - y0) / k}px`;
 }
 
+const sigOf = (i: Item) => [i.id, i.src, i.opts?.depth].join("|");
+function prepare(id: string | null) {
+  const item = id && cfg.library.find((i) => i.id === id), s = item ? sigOf(item) : ""; if (next && next.sig === s) return;
+  if (next) { clearTimeout(next.timer); next.h.destroy(); next = null; }
+  if (!item || item.kind === "web" || s === sig || paused) return;
+  const h = mount(stage, item, { ...env(), hold: true }); h.el.parentElement!.style.opacity = "0"; h.ready.catch(() => { if (next?.h === h) prepare(null); });
+  next = { sig: s, h, timer: window.setTimeout(() => prepare(null), 180000) };
+}
+
 function show(force = false) {
   frame();
   const item = cfg.span ? itemFor(cfg, all.find((m) => m.primary)?.key ?? mon.key) : itemFor(cfg, mon.key);
   if (!item) return;
-  const s = [item.id, item.src, item.opts?.depth].join("|"), os = JSON.stringify(item.opts);
+  const s = sigOf(item), os = JSON.stringify(item.opts);
   if (force || s !== sig) {
     const old = cur; sig = s; optSig = os;
-    const h = (cur = mount(stage, item, env())); const wrap = h.el.parentElement!;
-    wrap.style.opacity = "0"; wrap.style.transition = "opacity .7s";
-    const done = () => { if (cur !== h) return; wrap.style.opacity = "1"; h.pause(paused); setTimeout(() => old?.destroy(), 750); };
-    h.ready.then(() => { done(); syncLock(h); }, (e: Error) => { done(); const p = document.createElement("p"); p.textContent = `${item.name}: ${e.message}`; p.style.cssText = "position:absolute;inset:auto 0 12%;text-align:center;color:#cdd5e6;font:18px 'Rethink Sans Variable',sans-serif"; wrap.append(p); });
+    const got = !force && next?.sig === s ? next : null; if (got) { clearTimeout(got.timer); next = null; } else prepare(null);
+    const h = (cur = got?.h ?? mount(stage, item, { ...env(), poster: !old })), wrap = h.el.parentElement!; if (got) { h.opts(item.opts); h.env(env()); stage.append(wrap); }
+    wrap.style.opacity = old ? "0" : "1"; wrap.style.transition = "opacity .5s";
+    const done = () => { if (cur !== h) return; wrap.style.opacity = "1"; h.pause(paused); setTimeout(() => old?.destroy(), 550); };
+    const tell = (error: string | null) => { if (cur === h) invoke("wall_ready", { id: item.id, key: mon.key, error }).catch(() => {}); };
+    h.ready.then(() => { done(); tell(null); syncLock(h); }, (e: Error) => { done(); tell(e.message); const p = document.createElement("p"); p.textContent = `${item.name}: ${e.message}`; p.style.cssText = "position:absolute;inset:auto 0 12%;text-align:center;color:#cdd5e6;font:18px 'Rethink Sans Variable',sans-serif"; wrap.append(p); });
   } else { cur?.env(env()); if (os !== optSig) { optSig = os; cur?.opts(item.opts); } }
 }
 
@@ -38,15 +51,20 @@ function syncLock(h: Handle) {
 }
 
 (async () => {
+  // Listen first: a message that comes while the first wallpaper starts must not get lost.
+  let on = false, stop: boolean | null = null, fresh: Config | null = null;
+  await Promise.all([
+    listen<Config>("config", (c) => { if (!on) { fresh = c; return; } const lock = c.settings.lockSync && !cfg.settings.lockSync; cfg = c; show(); layer.sync(c); if (lock && cur) syncLock(cur); }),
+    listen<Mon[]>("monitors", (m) => { all = m; if (on) frame(); }),
+    listen<boolean>("paused", (p) => { stop = p; if (on) { paused = p; if (p) prepare(null); cur?.pause(p); } }),
+    listen<{ id: string | null; keys: string[] }>("prepare", (p) => { if (on) prepare(p.keys.includes(mon.key) ? p.id : null); }),
+  ]);
   const i = await invoke<{ wall: { mon: Mon; paused: boolean } | null; all: Mon[]; config: Config }>("wall_info");
   if (!i.wall) return;
-  cfg = i.config; mon = i.wall.mon; all = i.all.length ? i.all : [mon]; paused = i.wall.paused;
+  cfg = fresh ?? i.config; mon = i.wall.mon; all = i.all.length ? i.all : [mon]; paused = stop ?? i.wall.paused; on = true;
   layer = new WidgetLayer(overlay, mon.key);
   show(); layer.sync(cfg);
   stage.addEventListener("remount", () => setTimeout(() => show(true), 500));
-  await listen<Config>("config", (c) => { const lock = c.settings.lockSync && !cfg.settings.lockSync; cfg = c; show(); layer.sync(c); if (lock && cur) syncLock(cur); });
-  await listen<Mon[]>("monitors", (m) => { all = m; frame(); });
-  await listen<boolean>("paused", (p) => { paused = p; cur?.pause(p); });
   await listen<number[]>("audio", (b) => { cur?.audio(b); layer.audio(b); });
   await listen<{ x: number; y: number; click: boolean; on: boolean }>("cursor", (c) => {
     const t0 = cfg.settings.motion; if (t0.on) { if (t0.desktopOnly && !c.on) cur?.pointer(0.5, 0.5); else cur?.pointer(c.x, c.y); }

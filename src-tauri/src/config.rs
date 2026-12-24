@@ -223,6 +223,8 @@ pub struct Settings {
     pub volume: f64,
     pub fps: u32,
     pub quality: f64,
+    /// fast | saver: which graphics card, on PCs with two.
+    pub gpu: String,
     pub autostart: bool,
     pub lock_sync: bool,
     pub hotkeys: Hotkeys,
@@ -240,6 +242,7 @@ impl Default for Settings {
             volume: 0.5,
             fps: 60,
             quality: 1.0,
+            gpu: "fast".into(),
             autostart: false,
             lock_sync: false,
             hotkeys: Hotkeys::default(),

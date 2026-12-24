@@ -1,10 +1,10 @@
 import { url } from "./api";
 import { HEAD, MOTION_ID, PARTICLE_ID, PF, PV, SCENE, SHADERS, TAIL } from "./shaders";
 import { LIVE } from "./live";
-import type { Engine } from "./live/core";
+import { begin, breath, drained, settle, type Engine } from "./live/core";
 import type { Item, Opts, Track } from "./types";
 
-export interface Env { fit: "cover" | "contain" | "fill"; fps: number; quality: number; volume: number; muted: boolean; preview?: boolean; track?: Track; place?: { lat: number; lon: number } }
+export interface Env { fit: "cover" | "contain" | "fill"; fps: number; quality: number; volume: number; muted: boolean; preview?: boolean; /** Get everything ready, but do not move yet. */ hold?: boolean; /** Show the still picture until the first frame is there. */ poster?: boolean; track?: Track; place?: { lat: number; lon: number } }
 export interface Handle {
   el: HTMLElement;
   pause(p: boolean): void;
@@ -62,6 +62,23 @@ const css = (o: Opts) => {
   return s.join(" ").trim();
 };
 
+/**
+ * Keeps heavy wallpapers smooth. When the graphics card can't keep up it draws fewer pixels, at once by as much as needed,
+ * and later tries full size again in case something else was busy. What fits is remembered for the next start.
+ */
+class Pace {
+  scale = 1; private gaps: number[] = []; private tries = 0; private since = 0; private key: string;
+  constructor(item: Item, private keep: boolean) { this.key = `pace:${item.kind === "shader" ? item.src : item.id}`; try { const v = JSON.parse(localStorage.getItem(this.key) ?? "0"); if (keep && v.at > Date.now() - 6048e5) this.scale = Math.min(1, Math.max(0.4, +v.scale || 1)); } catch { /* starts at full size */ } }
+  private save() { if (this.keep) try { localStorage.setItem(this.key, JSON.stringify({ scale: this.scale, at: Date.now() })); } catch { /* only a hint */ } }
+  tick(gap: number, want: number, now: number) {
+    if (gap > 3000) { this.gaps = []; return; } this.since ||= now; this.gaps.push(gap); want = Math.max(want, 16.7);
+    const n = this.gaps.length, mid = () => [...this.gaps].sort((a, b) => a - b)[n >> 1];
+    // Very slow shows after a few frames; a little slow needs a longer look.
+    if (n >= (gap > 120 ? 6 : 45)) { const m = mid(); this.gaps = []; if (m > want * 1.6 && this.scale > 0.4) { this.scale = Math.max(0.4, this.scale * Math.max(0.6, Math.sqrt((want * 1.15) / m))); this.since = now; this.save(); return; } }
+    if (this.scale < 1 && this.tries < 2 && now - this.since > (this.tries ? 300000 : 20000)) { this.tries++; this.since = now; this.scale = Math.min(1, this.scale * 1.35); this.gaps = []; this.save(); }
+  }
+}
+
 function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined): Handle {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "width:100%;height:100%;display:block";
@@ -72,11 +89,17 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
   const bands = new Uint8Array(48);
   let bandsDirty = true;
   let main: ReturnType<typeof program>, parts: ReturnType<typeof program> | null = null, depthTex: WebGLTexture | null = null, size = [1, 1], ok = false;
-  let bandTex: WebGLTexture | null = null, eng: Engine | null = null, tag: HTMLElement | null = null, said = "", auto = 1, slow = 0;
+  let bandTex: WebGLTexture | null = null, eng: Engine | null = null, tag: HTMLElement | null = null, said = "", frames = 0;
+  const pace = new Pace(item, !!heavy && !env0.preview);
 
   const init = async () => {
     if (!gl) throw new Error("Graphics acceleration is turned off on this PC.");
-    if (heavy) { resize(); eng = await (await heavy()).default(gl, o as Record<string, unknown>); }
+    if (heavy) {
+      const alive = () => !dead; resize(); begin(gl); const make = (await heavy()).default; if (dead) return;
+      const e = await make(gl, o as Record<string, unknown>); await settle(gl, alive); if (dead) return;
+      // The slow first steps in small bites, so a wallpaper that is already running does not stutter.
+      while (e.warm && !dead && !e.warm(frame(6, 0))) { gl.flush(); await breath(); } if (dead) return; eng = e;
+    }
     else if (item.kind === "shader") {
       const src = SHADERS[item.src]; if (!src) throw new Error("This wallpaper is not part of this version of DeskLoom.");
       main = program(gl, VS, HEAD + src + TAIL);
@@ -98,14 +121,15 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
   // Where the camera should drift to, after the user's mouse-movement settings.
   const steer = () => { const t = env.track, on = (!t || t.on) && o.follow !== false; for (const i of [0, 1]) aim[i] = on && (!t || (i ? t.y : t.x)) ? Math.min(1.3, Math.max(-0.3, 0.5 + (raw[i] - 0.5) * (t?.strength ?? 1) * (t?.invert ? -1 : 1))) : 0.5; };
   const resize = () => {
-    const q = env.quality * (devicePixelRatio || 1) * (full ? 1 : auto);
+    const q = env.quality * (devicePixelRatio || 1) * (full ? 1 : pace.scale);
     const w = Math.max(2, Math.round(canvas.clientWidth * q)), h = Math.max(2, Math.round(canvas.clientHeight * q));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   };
+  const frame = (t: number, dt: number) => ({ t, dt, w: canvas.width, h: canvas.height, x: ptr[0], y: 1 - ptr[1], opts: { ...o, place: env.place } as Record<string, unknown>, now: new Date(), still: full });
   const draw = (dt = 0) => {
-    const W = canvas.width, H = canvas.height;
+    const W = canvas.width, H = canvas.height; frames++;
     if (eng) {
-      const f = { t: clock, dt, w: W, h: H, x: ptr[0], y: 1 - ptr[1], opts: { ...o, place: env.place } as Record<string, unknown>, now: new Date(), still: full || !drawn };
+      const f = frame(clock, dt);
       eng.draw(f); drawn = true; const s = eng.label?.(f) ?? "";
       if (s !== said && canvas.parentElement) { said = s; if (!tag) { tag = document.createElement("div"); tag.className = "scene-tag"; canvas.parentElement.append(tag); } tag.innerHTML = s; }
       return;
@@ -141,16 +165,18 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
     for (let i = 0; i < 2; i++) ptr[i] += (aim[i] - ptr[i]) * Math.min(1, dt * (1 + 13 * (1 - (env.track?.smooth ?? 0.65)) ** 1.6));
     resize(); draw(dt);
     // If the graphics card can't keep up, draw a little smaller instead of stuttering.
-    if (heavy) { slow = gap > Math.max(1000 / env.fps, 16.7) * 1.6 && gap < 400 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 60 && auto > 0.5) { auto = Math.max(0.5, auto - 0.15); slow = 0; } }
+    if (heavy) pace.tick(gap, 1000 / env.fps, t);
   };
-  const start = () => { cancelAnimationFrame(raf); if (!paused && ok && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-  const ready = init().then(() => { if (!dead) { resize(); clock = 6; draw(); start(); } });
+  const start = () => { cancelAnimationFrame(raf); if (!paused && !env.hold && ok && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  // One frame as good as it gets: for saved pictures, and for a wallpaper that stands still.
+  const best = () => { full = true; draw(); full = false; };
+  const ready = init().then(async () => { if (dead || !ok) return; resize(); clock = 6; if (paused) best(); else draw(); if (heavy) await drained(gl, () => !dead); start(); }, (e) => { if (!dead) throw e; });
   // A driver reset (sleep, GPU update) loses the context; the owner remounts.
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!dead) canvas.dispatchEvent(new CustomEvent("remount", { bubbles: true })); });
 
   return {
     el: canvas, ready,
-    pause: (p) => { paused = p; start(); if (p) cancelAnimationFrame(raf); },
+    pause: (p) => { paused = p; start(); if (p) { cancelAnimationFrame(raf); if (ok && eng && frames < 30) best(); } },
     pointer: (x, y) => { raw[0] = Math.min(1, Math.max(0, x)); raw[1] = Math.min(1, Math.max(0, y)); steer(); },
     audio: (b) => {
       const avg = (a: number, z: number) => b.slice(a, z).reduce((s, v) => s + v, 0) / (z - a);
@@ -158,7 +184,7 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
       for (let i = 0; i < 48; i++) bands[i] = (b[i] ?? 0) * 255;
       bandsDirty = true;
     },
-    env: (e) => { env = e; steer(); if (ok && paused) { resize(); draw(); } },
+    env: (e) => { const held = env.hold; env = e; steer(); if (ok && paused) { resize(); draw(); } else if (held && !e.hold) start(); },
     opts: (n) => {
       o = n; steer(); if (!ok) return;
       const d = depthSrc?.(); if (d && depthTex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depthTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d); }
@@ -174,17 +200,18 @@ function video(item: Item, env0: Env): Handle {
   v.crossOrigin = "anonymous"; v.loop = true; v.playsInline = true; v.disablePictureInPicture = true;
   v.style.cssText = "width:100%;height:100%;display:block";
   const set = () => { v.style.objectFit = env.fit; v.muted = env.preview || env.muted; v.volume = env.volume; };
+  const go = () => { if (paused || env.hold) v.pause(); else v.play().catch(() => {}); };
   set(); v.playbackRate = v.defaultPlaybackRate = item.opts?.rate ?? 1;
   const ready = new Promise<void>((ok, no) => {
     v.addEventListener("loadeddata", () => ok(), { once: true });
     v.addEventListener("error", () => no(new Error("This video could not be played. MP4 (H.264) and WebM work everywhere.")), { once: true });
   });
-  v.src = url(item.src); v.play().catch(() => {});
+  v.preload = "auto"; v.src = url(item.src); go();
   return {
     el: v, ready, pointer() {}, audio() {},
-    pause: (p) => { paused = p; if (p) v.pause(); else v.play().catch(() => {}); },
-    env: (e) => { env = e; set(); },
-    opts: (o) => { v.playbackRate = o.rate ?? 1; if (!paused) v.play().catch(() => {}); },
+    pause: (p) => { paused = p; go(); },
+    env: (e) => { const held = env.hold; env = e; set(); if (held && !e.hold) go(); },
+    opts: (o) => { v.playbackRate = o.rate ?? 1; go(); },
     snapshot: async (w, h) => { await ready; return shoot(v, v.videoWidth, v.videoHeight, w, h); },
     destroy: () => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); },
   };
@@ -227,7 +254,11 @@ function web(item: Item): Handle {
 
 export function mount(host: HTMLElement, item: Item, env: Env, depth?: () => TexImageSource | undefined): Handle {
   const h = item.kind === "video" ? video(item, env) : item.kind === "image" ? image(item, env) : item.kind === "web" ? web(item) : gl2(item, env, depth);
-  const wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;inset:0"; wrap.style.filter = css(item.opts ?? {}); wrap.append(h.el); host.append(wrap);
+  const wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;inset:0"; wrap.style.filter = css(item.opts ?? {}); wrap.append(h.el);
+  if (env.poster && item.thumb && (item.kind === "shader" || item.kind === "living" || item.kind === "video")) { // the still picture first, then the moving one over it
+    wrap.style.background = `center/cover url("${url(item.thumb)}")`; h.el.style.opacity = "0"; h.ready.then(() => { h.el.style.transition = "opacity .5s"; h.el.style.opacity = "1"; }, () => {});
+  }
+  host.append(wrap);
   const { opts, destroy, snapshot } = h; let look = item.opts ?? {};
   // Saved stills keep the brightness, colour and blur the user chose.
   h.snapshot = async (w, hh) => { const u = await snapshot(w, hh), f = css(look); if (!u || !f) return u; const i = await loadImage(u), c = document.createElement("canvas"); c.width = w; c.height = hh; const g = c.getContext("2d")!; g.filter = f; g.drawImage(i, 0, 0); return c.toDataURL("image/jpeg", 0.92); };

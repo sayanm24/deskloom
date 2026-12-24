@@ -95,10 +95,11 @@ function scene(f: Frame) {
   return { ro: Z.map((q) => q * dist), Z, S: night ? dir(90 - mix(142, 164, sun), 5) : dir(90 - mix(8, 118, sun), 3), tan: Math.tan(Math.asin(1 / dist)) / (2 * rad), cx: cx - mx * 0.012, cy: (night ? -0.03 : 0) - my * 0.012, roll: (night ? -0.3 : -0.11) + 0.015 * wave(f.t, 300), ar, close, night, spin: 0.35 - (f.t * sp * TAU) / 420, sp };
 }
 const make: Make = async (gl) => {
-  floats(gl); const jp = (n: string, srgb = false) => picture(gl, `/scenes/jupiter/${n}.avif`, { repeat: true, srgb });
+  floats(gl); const n3 = noise3(gl, 64, 4), p = prog(gl, FS), dev = prog(gl, DEVELOP), small = prog(gl, SMALL);
+  const jp = (n: string, srgb = false) => picture(gl, `/scenes/jupiter/${n}.avif`, { repeat: true, srgb });
   const [map, spot, turb, flow, moons, io, stars] = await Promise.all([jp("clouds", true), jp("spot", true), jp("turb"), jp("flow"), jp("moons"), jp("io"), picture(gl, "/scenes/earth/stars.avif", { repeat: true })]);
   for (const t of [turb, flow]) { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); }
-  const n3 = noise3(gl, 64, 4), p = prog(gl, FS), dev = prog(gl, DEVELOP), small = prog(gl, SMALL); let hdr: Target | null = null, bl: Target | null = null;
+  let hdr: Target | null = null, bl: Target | null = null;
   return {
     draw(f) {
       const s = scene(f), b = basis(s.Z, s.roll, s.close ? unit(s.ro) : undefined), o = f.opts, v3 = (n: string, v: V) => p.f(n, v[0], v[1], v[2]);

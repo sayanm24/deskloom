@@ -50,7 +50,7 @@ void main(){vec2 q0=(uv-.5)*uFit+.5;vec2 px=vec2(uRes.x/uRes.y,1.);
 const OUT = HEAD + `uniform sampler2D uI;out vec4 o;void main(){vec3 c=texture(uI,uv).rgb,b=textureLod(uI,uv,3.).rgb*.45+textureLod(uI,uv,5.).rgb*.55;c+=max(b-.6,0.)*.22;vec2 e=uv-.5;c*=1.-.32*dot(e,e);o=vec4(c+(h12(gl_FragCoord.xy)-.5)/255.,1.);}`;
 
 export const art = (name: string): Make => async (gl, opts) => {
-  const a = ART[name], [B, F, A, M, L] = await Promise.all(["back", "front", "cut", "move", "light"].map((n) => picture(gl, `/scenes/${name}/${n}.avif`))), p = prog(gl, FS), out = prog(gl, OUT); void opts;
+  const a = ART[name], p = prog(gl, FS), out = prog(gl, OUT), [B, F, A, M, L] = await Promise.all(["back", "front", "cut", "move", "light"].map((n) => picture(gl, `/scenes/${name}/${n}.avif`))); void opts;
   let t: Target | null = null, next = 2.4, from = -9, twice = false;
   const blink = (f: Frame) => { if (f.opts.eyes !== undefined) return Number(f.opts.eyes); if (f.t > next) { from = f.t; twice = !twice && Math.random() < 0.22; next = f.t + (twice ? 0.32 : 2.6 + Math.random() * 4.2); } if (f.t < from) { from = -9; next = f.t + 2; } const x = (f.t - from) / 0.24; return x < 0 || x > 1 ? 0 : x < 0.38 ? x / 0.38 : x < 0.52 ? 1 : 1 - (x - 0.52) / 0.48; };
   return { draw(f) {

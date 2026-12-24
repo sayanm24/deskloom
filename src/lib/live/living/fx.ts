@@ -1,6 +1,6 @@
 // Weather and small lights of the living pictures: snow, petals, embers, rain, mist, rays, flames. Every particle's path is a
 // function of time, with new random numbers each time it comes round, so nothing has to be stored and nothing repeats.
-import { HEAD, pass, prog, target, type GL, type Prog, type Tex } from "../core";
+import { HEAD, later, mips, pass, prog, target, type GL, type Prog, type Tex } from "../core";
 import { MOVE, VH } from "./glsl";
 import { table, type Fx, type Pack } from "./pack";
 
@@ -98,9 +98,9 @@ float y=1.-q.y,h=(uArea.w-uArea.y);vec2 p=vP*uSpread/h*vec2(.12,.075);p.y+=uT*.0
 }`;
 /** Soft tiling noise that all the mist, fog, rays and flames are made of. */
 function noise(gl: GL): Tex {
-  const t = target(gl, 256, 256, { byte: true, repeat: true, mip: true }); prog(gl, HEAD + `out vec4 o;vec2 g(vec2 i,float n,float s){float a=h12(mod(i,n)+s)*6.28318;return vec2(cos(a),sin(a));}
+  const t = target(gl, 256, 256, { byte: true, repeat: true, mip: true }); const p = prog(gl, HEAD + `out vec4 o;vec2 g(vec2 i,float n,float s){float a=h12(mod(i,n)+s)*6.28318;return vec2(cos(a),sin(a));}
 float pn(vec2 p,float n,float s){p*=n;vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(dot(g(i,n,s),f),dot(g(i+vec2(1,0),n,s),f-vec2(1,0)),u.x),mix(dot(g(i+vec2(0,1),n,s),f-vec2(0,1)),dot(g(i+vec2(1,1),n,s),f-vec2(1,1)),u.x),u.y);}
-void main(){float a=0.,k=1.,n=5.;for(int i=0;i<5;i++){a+=k*pn(uv,n,float(i)*17.);n*=2.;k*=.52;}o=vec4(vec3(clamp(a*.62+.5,0.,1.)),1.);}`).use(); pass(gl, t); gl.bindTexture(gl.TEXTURE_2D, t.tex[0].t); gl.generateMipmap(gl.TEXTURE_2D); return t.tex[0];
+void main(){float a=0.,k=1.,n=5.;for(int i=0;i<5;i++){a+=k*pn(uv,n,float(i)*17.);n*=2.;k*=.52;}o=vec4(vec3(clamp(a*.62+.5,0.,1.)),1.);}`); later(gl, () => { p.use(); pass(gl, t); mips(gl, t.tex[0]); }); return t.tex[0];
 }
 
 export class Effects {

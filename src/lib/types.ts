@@ -23,7 +23,7 @@ export interface Config {
   playlist: { on: boolean; minutes: number; shuffle: boolean };
   extras: { taskbarVolume: boolean; taskbarIcons: boolean; pet: boolean; petColor: string; petPos: [number, number] | null; petKind: string; petName: string; petShowName: boolean; petDesk: "none" | "keyboard" | "laptop" | "gaming"; petFace: boolean; petAccent: string; petFeelings: boolean; petPatience: number; petTired: string; petWoken: string; petNap: number; petStream: boolean; petStreamKeys: boolean; petLively: number; petTalk: boolean; petMusic: boolean; petMouse: boolean; petExact: boolean; petLeft: string; petRight: string; petSize: number; cursor: { stamp: string; look: PointerLook | null; label?: string; arrow?: CursorImg | null; hand?: CursorImg | null } | null; trail: TrailCfg };
   settings: {
-    pause: "maximized" | "fullscreen" | "never"; battery: boolean; muted: boolean; volume: number; fps: number; quality: number;
+    pause: "maximized" | "fullscreen" | "never"; battery: boolean; muted: boolean; volume: number; fps: number; quality: number; gpu: "fast" | "saver";
     autostart: boolean; lockSync: boolean; hotkeys: { next: string; pause: string; mute: string };
     weather: { city: string; lat: number; lon: number }; newsUrl: string; motion: Track;
     updates: { auto: boolean; notify: boolean };

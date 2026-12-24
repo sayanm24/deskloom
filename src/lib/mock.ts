@@ -8,7 +8,7 @@ let cfg: Config = {
   widgets: [{ id: "w-clock", type: "clock", screen: "all", x: 0.06, y: 0.1, scale: 1, color: "#ffffff", style: "digital" }],
   todos: [], playlist: { on: false, minutes: 30, shuffle: false },
   extras: { taskbarVolume: false, taskbarIcons: false, pet: false, petColor: "", petPos: null, petKind: "owl", petName: "", petShowName: true, petDesk: "keyboard", petFace: true, petAccent: "", petFeelings: true, petPatience: 80, petTired: "", petWoken: "", petNap: 60, petStream: false, petStreamKeys: false, petLively: 0.6, petTalk: true, petMusic: true, petMouse: true, petExact: true, petLeft: "Left", petRight: "Right", petSize: 0.8, cursor: null, trail: { kind: "none", click: "none", color: "#7ad7ff", color2: "#ff7ad9", length: 0.5, size: 0.5, amount: 0.5 } },
-  settings: { pause: "maximized", battery: true, muted: true, volume: 0.5, fps: 60, quality: 1, autostart: false, lockSync: false,
+  settings: { pause: "maximized", battery: true, muted: true, volume: 0.5, fps: 60, quality: 1, gpu: "fast", autostart: false, lockSync: false,
     hotkeys: { next: "Ctrl+Alt+Right", pause: "Ctrl+Alt+P", mute: "Ctrl+Alt+M" }, weather: { city: "Kolkata", lat: 22.5726, lon: 88.3639 }, newsUrl: "https://feeds.bbci.co.uk/news/world/rss.xml", motion: { on: true, strength: 1, smooth: 0.5, invert: false, x: true, y: true, desktopOnly: false }, updates: { auto: true, notify: true } },
 };
 const mons = [{ key: "DISPLAY1", x: 0, y: 0, w: 1920, h: 1080, scale: 1, primary: true }];
@@ -26,7 +26,7 @@ export async function mockInvoke(cmd: string, a: Record<string, unknown> = {}): 
   switch (cmd) {
     case "get_state": return { config: structuredClone(cfg), monitors: mons, paused: false, notice: null, version: "0.1.0" };
     case "wall_info": return { wall: { label: "x", mon: mons[0], paused: false }, all: mons, config: structuredClone(cfg) };
-    case "save_config": cfg = structuredClone(a.config as Config); w.__cfg = cfg; emit("config", structuredClone(cfg)); return;
+    case "save_config": cfg = structuredClone(a.config as Config); w.__cfg = cfg; emit("config", structuredClone(cfg)); setTimeout(() => emit("wall-ready", { id: cfg.screens[mons[0].key] ?? "", key: mons[0].key, error: null }), 700); return;
     case "toggle_todo": cfg.todos = cfg.todos.map((t) => (t.id === a.id ? { ...t, done: !t.done } : t)); emit("config", structuredClone(cfg)); return;
     case "save_asset": return "data:image/jpeg;base64," + a.data;
     case "fetch_feed": return "<rss><channel>" + ["River ferry returns after two years","New telescope opens to students","City plants its ten thousandth tree"].map((t) => `<item><title>${t}</title><link>https://example.com</link></item>`).join("") + "</channel></rss>";
@@ -39,6 +39,7 @@ export async function mockInvoke(cmd: string, a: Record<string, unknown> = {}): 
     case "update_cancel": return setUp({ phase: "found" });
     case "update_install": setUp({ phase: "installing" }); await wait(2500); return setUp({ phase: "current", next: null });
     case "update_seen": return setUp({ fresh: false });
+    case "find_packs": return location.search.includes("found") ? [{ path: "C:/Users/you/Downloads/anime pack.zip", folder: "Downloads", inside: [{ key: "demo", name: "Living picture" }, { key: "demo2", name: "Another one" }] }] : [];
     case "set_pointer": return "mock" + Date.now();
     case "read_pointer": throw "Pointer files can only be opened in the app.";
     case "inspect_paths": return (a.paths as string[]).map((p) => ({ path: p, kind: /\.zip$/i.test(p) ? "pack" : "image", name: "Picture" }));

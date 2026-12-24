@@ -1,6 +1,6 @@
 // A living picture pack: pack.json, layer pictures and their meshes. Made by tools/living/build.py, checked by src-tauri/src/pack.rs.
 import { url } from "../../api";
-import type { GL, Tex } from "../core";
+import { bitmap, type GL, type Tex } from "../core";
 import type { Spec } from "../spec";
 
 type V2 = [number, number]; type V3 = [number, number, number]; type V4 = [number, number, number, number];
@@ -34,11 +34,8 @@ export async function readMesh(gl: GL, href: string): Promise<Mesh> {
 }
 /** Loads a picture with premultiplied alpha, top row first. Small previews use a smaller copy. */
 export async function readPicture(gl: GL, href: string, small: number, repeat = false): Promise<Tex> {
-  const i = new Image(); i.crossOrigin = "anonymous"; i.src = href; await i.decode().catch(() => { throw new Error("A picture of this wallpaper is missing. Import its pack again."); });
-  const t = gl.createTexture()!, k = Math.min(1, small, gl.getParameter(gl.MAX_TEXTURE_SIZE) / Math.max(i.width, i.height)); let px: TexImageSource = i;
-  if (k < 1) { const c = document.createElement("canvas"); c.width = Math.max(2, Math.round(i.width * k)); c.height = Math.max(2, Math.round(i.height * k)); const g = c.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, c.width, c.height); px = c; }
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, px = await bitmap(href, "A picture of this wallpaper is missing. Import its pack again.", (w, h) => Math.min(small, max / Math.max(w, h)), { premultiplyAlpha: "premultiply" });
+  const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px); px.close(); gl.generateMipmap(gl.TEXTURE_2D);
   for (const [a, b] of [[gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   const a = gl.getExtension("EXT_texture_filter_anisotropic"); if (a) gl.texParameterf(gl.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 4); return { t, kind: gl.TEXTURE_2D };
 }
