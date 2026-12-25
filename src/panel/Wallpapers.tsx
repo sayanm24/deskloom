@@ -89,7 +89,7 @@ export function Wallpapers() {
   };
   const remove = (i: Item) => {
     save((c) => { c.library = c.library.filter((x) => x.id !== i.id); for (const k in c.screens) if (c.screens[k] === i.id) delete c.screens[k]; });
-    const own = [i.src, i.opts?.depth ?? ""].map((p) => p.split(/[\\/]/).pop()!).filter((n) => n.startsWith(i.id + "-")); if (i.kind === "living") own.push(folderOf(i)); if (own.length) invoke("delete_assets", { names: own });
+    const own = [i.src, i.opts?.depth ?? ""].map((p) => p.split(/[\\/]/).pop()!).filter((n) => n.startsWith(i.id + "-")); if (i.kind === "living" || i.opts?.pack) own.push(folderOf(i)); if (own.length) invoke("delete_assets", { names: own });
   };
   return <>
     <Group title="Your wallpapers" side={<div className="side"><button className="quiet" onClick={folder}>Add folder</button><button className="main" onClick={browse}>Add files</button></div>}>

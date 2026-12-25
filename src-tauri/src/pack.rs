@@ -364,6 +364,96 @@ fn one(f: &mut File, all: &HashMap<String, Entry>, dir: &str, library: &Path) ->
     Ok(json!({ "id": id, "name": p["name"], "group": p["group"].as_str().filter(|g| g.len() <= 16), "key": p["id"].as_str().unwrap_or(""), "src": path("pack.json"), "thumb": path("thumb.jpg") }))
 }
 
+/// The largest wallpaper file DeskLoom fetches.
+pub const WALL_MAX: u64 = 300 * MB;
+
+/// "night-city_2" as people write it: "Night City 2".
+fn title(key: &str) -> String {
+    let words = key.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| {
+        let mut c = w.chars();
+        c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+    });
+    let t = words.collect::<Vec<_>>().join(" ").chars().take(40).collect::<String>();
+    if t.is_empty() { "Video".into() } else { t }
+}
+
+/// The kind of video by its first bytes; a name proves nothing.
+fn film(head: &[u8]) -> Option<&'static str> {
+    if head.get(4..8) == Some(b"ftyp") {
+        return Some("mp4");
+    }
+    head.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]).then_some("webm")
+}
+
+/// Puts a video in a folder of its own in `library` and describes it for the panel.
+fn video(bytes: &mut dyn Read, key: &str, name: &str, library: &Path) -> Result<Value, String> {
+    let mut head = vec![];
+    bytes.take(64).read_to_end(&mut head).map_err(|e| e.to_string())?;
+    let kind = film(&head).ok_or("it is not an MP4 or WebM video")?;
+    let id = format!("pk-{:016x}", rand::random::<u64>());
+    let home = library.join(&id);
+    let to = home.join(format!("video.{kind}"));
+    let put = || -> std::io::Result<()> {
+        fs::create_dir_all(&home)?;
+        let mut f = File::create(&to)?;
+        std::io::Write::write_all(&mut f, &head)?;
+        std::io::copy(bytes, &mut f)?;
+        f.sync_all()
+    };
+    let mut put = put;
+    if let Err(e) = put() {
+        let _ = fs::remove_dir_all(&home);
+        return Err(format!("it could not be saved: {e}"));
+    }
+    Ok(json!({ "id": id, "name": title(name), "group": null, "key": key, "src": to.to_string_lossy(), "thumb": "", "kind": "video" }))
+}
+
+/// Everything in a published wallpaper file: a video, or a zip with videos and packs. Also says what was left out, and why.
+pub fn published(file: &Path, name: &str, library: &Path) -> (Vec<Value>, Vec<String>) {
+    let (mut got, mut bad) = (vec![], vec![]);
+    let key = name.split(".wallpaper.").next().unwrap_or(name);
+    if !name.ends_with(".zip") {
+        match File::open(file).map_err(|e| e.to_string()).and_then(|mut f| video(&mut f, key, key, library)) {
+            Ok(v) => got.push(v),
+            Err(e) => bad.push(format!("{name}: {e}.")),
+        }
+        return (got, bad);
+    }
+    let Some((mut f, all)) = File::open(file).ok().and_then(|mut f| list(&mut f).map(|a| (f, a))) else {
+        return (got, vec![format!("{name}: it is not a zip file DeskLoom can read.")]);
+    };
+    if all.values().map(|e| e.size).sum::<u64>() > ALL_MAX {
+        return (got, vec![format!("{name}: it is too large.")]);
+    }
+    if all.keys().any(|n| n == "pack.json" || n.ends_with("/pack.json")) {
+        match import(file, library, None) {
+            Ok(v) => v.into_iter().for_each(|v| match v["error"].as_str() {
+                Some(e) => bad.push(e.into()),
+                None => got.push(v),
+            }),
+            Err(e) => bad.push(format!("{name}: {e}")),
+        }
+    }
+    let mut films: Vec<&String> = all.keys().filter(|n| {
+        let l = n.to_lowercase();
+        (l.ends_with(".mp4") || l.ends_with(".webm")) && !l.starts_with("__macosx") && !l.rsplit('/').next().unwrap_or("").starts_with('.')
+    }).collect();
+    films.sort_unstable();
+    for n in films.into_iter().take(40) {
+        let own = n.rsplit('/').next().unwrap_or(n);
+        let own = own.rsplit_once('.').map_or(own, |x| x.0);
+        let one = read(&mut f, &all[n], WALL_MAX).ok_or("it is damaged or too large".to_string());
+        match one.and_then(|b| video(&mut &b[..], &format!("{key}/{own}"), own, library)) {
+            Ok(v) => got.push(v),
+            Err(e) => bad.push(format!("{own}: {e}.")),
+        }
+    }
+    if got.is_empty() && bad.is_empty() {
+        bad.push(format!("{name}: there is no video or DeskLoom wallpaper in it."));
+    }
+    (got, bad)
+}
+
 /// Removes the files of one pack.
 pub fn remove(library: &Path, name: &str) {
     if name.strip_prefix("pk-").is_some_and(|h| h.len() == 16 && h.chars().all(|c| c.is_ascii_hexdigit())) {
@@ -530,6 +620,33 @@ mod tests {
         let got = import(&dirs[0].join("new.zip"), &d.join("lib2"), Some(&["snow".into()])).unwrap();
         assert_eq!(got.len(), 1);
         assert!(import(&dirs[0].join("new.zip"), &d.join("lib2"), Some(&["else".into()])).is_err());
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn opens_published_files() {
+        let d = std::env::temp_dir().join(format!("deskloom-pub-{:x}", rand::random::<u64>()));
+        let lib = d.join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        let mp4 = || [b"\0\0\0\x18ftypisom".to_vec(), vec![7; 5000]].concat();
+        let put = |n: &str, b: Vec<u8>| { let p = d.join(n); fs::write(&p, b).unwrap(); p };
+        let (got, bad) = published(&put("a", mp4()), "night-city.wallpaper.mp4", &lib);
+        assert!(bad.is_empty());
+        assert_eq!((&got[0]["name"], &got[0]["key"], &got[0]["kind"]), (&json!("Night City"), &json!("night-city"), &json!("video")));
+        assert_eq!(fs::read(got[0]["src"].as_str().unwrap()).unwrap(), mp4());
+        let (got, bad) = published(&put("b", b"<html>".to_vec()), "x.wallpaper.mp4", &lib);
+        assert!(got.is_empty() && bad[0].contains("not an MP4"));
+        let mut p = good();
+        p["id"] = json!("snow");
+        let own = files(&p, "a/");
+        let mut list: Vec<(&str, Vec<u8>)> = own.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
+        list.extend([("v/sea.mp4", mp4()), ("v/bad.mp4", b"no".to_vec()), ("__MACOSX/v/._sea.mp4", mp4())]);
+        let (got, bad) = published(&put("c", zip(&list, None)), "both.wallpaper.zip", &lib);
+        assert_eq!(got.iter().map(|v| v["key"].as_str().unwrap()).collect::<Vec<_>>(), ["snow", "both/sea"]);
+        assert_eq!(bad.len(), 1);
+        let (got, bad) = published(&put("d", zip(&[("me.txt", b"hi".to_vec())], None)), "t.wallpaper.zip", &lib);
+        assert!(got.is_empty() && bad[0].contains("no video"));
+        assert_eq!(title("--"), "Video");
         let _ = fs::remove_dir_all(d);
     }
 

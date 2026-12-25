@@ -94,6 +94,7 @@ export function Stage({ choosing, animate }: { choosing: boolean; animate(i: Ite
           {scene && <Slide label="Depth" v={item.opts.amount ?? 0.5} set={(v) => edit((i) => { i.opts.amount = v; })} />}
         </div>
         {(item.kind === "shader" || item.kind === "living" || scene || web) && <Switch label="Follow the mouse" note={cfg.settings.motion.on ? "Just for this wallpaper" : "Mouse movement is off in Settings"} on={cfg.settings.motion.on && item.opts?.follow !== false} set={(v) => { if (v && !cfg.settings.motion.on) save((c) => { c.settings.motion.on = true; }); edit((i) => { i.opts.follow = v; }); }} />}
+        {item.kind === "video" && <Switch label="Sound" note={cfg.settings.muted ? "All sound is off: Mute is on at the top" : undefined} on={!item.opts?.quiet} set={(v) => edit((i) => { i.opts.quiet = !v; })} />}
         {(item.kind === "video" || item.kind === "image" || scene) && <Pick label="Fit" v={cfg.fit} set={(v) => save((c) => { c.fit = v; })} of={[["cover", "Fill"], ["contain", "Whole picture"], ["fill", "Stretch"]]} />}
       </div>}
     </div>

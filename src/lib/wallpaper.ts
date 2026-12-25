@@ -198,10 +198,10 @@ function gl2(item: Item, env0: Env, depthSrc?: () => TexImageSource | undefined)
 }
 
 function video(item: Item, env0: Env): Handle {
-  const v = document.createElement("video"); let env = env0, paused = false;
+  const v = document.createElement("video"); let env = env0, paused = false, quiet = item.opts?.quiet;
   v.crossOrigin = "anonymous"; v.loop = true; v.playsInline = true; v.disablePictureInPicture = true;
   v.style.cssText = "width:100%;height:100%;display:block";
-  const set = () => { v.style.objectFit = env.fit; v.muted = env.preview || env.muted; v.volume = env.volume; };
+  const set = () => { v.style.objectFit = env.fit; v.muted = env.preview || env.muted || !!quiet; v.volume = env.volume; };
   const go = () => { if (paused || env.hold) v.pause(); else v.play().catch(() => {}); };
   set(); v.playbackRate = v.defaultPlaybackRate = item.opts?.rate ?? 1;
   const ready = new Promise<void>((ok, no) => {
@@ -213,7 +213,7 @@ function video(item: Item, env0: Env): Handle {
     el: v, ready, pointer() {}, audio() {},
     pause: (p) => { paused = p; go(); },
     env: (e) => { const held = env.hold; env = e; set(); if (held && !e.hold) go(); },
-    opts: (o) => { v.playbackRate = o.rate ?? 1; go(); },
+    opts: (o) => { v.playbackRate = o.rate ?? 1; quiet = o.quiet; set(); go(); },
     snapshot: async (w, h) => { await ready; return shoot(v, v.videoWidth, v.videoHeight, w, h); },
     destroy: () => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); },
   };

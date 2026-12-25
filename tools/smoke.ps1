@@ -54,6 +54,7 @@ try {
 
     # Hidden first, like "Start with Windows": only the wallpaper. A Rust panic ends up in stderr.txt.
     $env:DESKLOOM_DEBUG = "$port"
+    $env:DESKLOOM_FEED = 'http://127.0.0.1:9477' # smoke.mjs answers there with two sample wallpapers
     $env:RUST_BACKTRACE = '1'
     $script:app = Start-Process -FilePath $exe -ArgumentList '--hidden' -PassThru -RedirectStandardError "$Out\stderr.txt"
     $null = $script:app.Handle

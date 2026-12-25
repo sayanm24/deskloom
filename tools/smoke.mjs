@@ -1,7 +1,9 @@
 // Looks inside the running app through the port that smoke.ps1 opens, like a browser's developer tools.
 // node tools/smoke.mjs PORT FOLDER tour|quit
 import { spawn } from "node:child_process";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 const [port, out, what] = process.argv.slice(2), nap = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
 let bad = 0;
 const say = (t) => { console.log(t); appendFileSync(`${out}/log.txt`, `  ${t}\n`); }, warn = (t) => { say(t); console.log("::warning::" + t); }, fail = (t) => { bad = 1; say(t); console.log("::error::" + t); };
@@ -26,6 +28,30 @@ async function open(p) {
   return { run, shot, errors, app: (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`), close: () => ws.close() };
 }
 const panel = () => until(async () => (await pages()).find((p) => /^\/(index\.html)?$/.test(p.path)), 60);
+
+/** Our own GitHub: the real list of releases, with a sample video and a sample zip added to the newest one. */
+async function feed() {
+  const at = "http://127.0.0.1:9477", here = (n) => readFileSync(new URL(n, import.meta.url)), files = { "blue-hour.wallpaper.mp4": here("sample.mp4"), "samples.wallpaper.zip": here("sample.zip"), "broken.wallpaper.mp4": Buffer.from("not a video") };
+  const list = await (await fetch("https://api.github.com/repos/sayanm24/deskloom/releases?per_page=30", { headers: process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {} })).json();
+  if (!Array.isArray(list)) throw new Error("GitHub gave no list of releases");
+  for (const r of list) r.assets = r.assets.filter((a) => !a.name.includes(".wallpaper."));
+  list[0].assets.push(...Object.entries(files).map(([name, b]) => ({ name, size: b.length, browser_download_url: `${at}/${name}`, digest: "sha256:" + createHash("sha256").update(b).digest("hex"), updated_at: "2026-12-26T00:00:00Z" })));
+  const s = createServer((q, a) => { const b = q.url === "/api" ? JSON.stringify(list) : files[q.url.slice(1)]; a.writeHead(b ? 200 : 404).end(b); });
+  await new Promise((ok) => s.listen(9477, "127.0.0.1", ok)); return s;
+}
+/** One click on "Update wallpapers" has to bring the video and the zip, play the video without sound, and never bring back a removed one. */
+async function fetched(w) {
+  const click = async () => { await w.run(`[...document.querySelectorAll("nav [role=tab]")].find((t) => t.textContent.startsWith("Updates")).click(), new Promise((ok) => setTimeout(ok, 1500))`); await w.run(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Update wallpapers").click()`); await nap(1); return until(() => w.run(`[...document.querySelectorAll("button")].some((b) => b.textContent === "Update wallpapers" && !b.disabled) && [...document.querySelectorAll("p.hint[role=status]")].map((p) => p.textContent).find((t) => /library now|newest ones|broken|could not/i.test(t))`), 120); };
+  const said = await click(); say(`Update wallpapers: ${said}`); await w.shot("updates-wallpapers"); await nap(2);
+  let c = (await w.app("get_state")).config; const got = c.library.filter((i) => i.kind === "video" && i.opts?.pack);
+  if (got.map((i) => i.name).sort().join() !== "Blue Hour,Slow Colours") return fail(`The published wallpapers did not arrive: ${got.map((i) => i.name).join() || "none"}`);
+  if (!/broken\.wallpaper\.mp4/.test(said)) fail("It did not say that a file is broken.");
+  const one = got.find((i) => i.name === "Blue Hour"), before = { ...c.screens }; for (const m of (await w.app("get_state")).monitors) c.screens[m.key] = one.id; await w.app("save_config", { config: c });
+  const q = await open((await pages()).find((x) => x.path === "/wall.html")), look = `(() => { const v = [...document.querySelectorAll("video")].pop(); return v && v.readyState > 1 ? { t: v.currentTime, muted: v.muted, w: v.videoWidth } : null; })()`, a = await until(() => q.run(look), 60); await nap(1.3); const b = await q.run(look);
+  if (!a || !b || a.t === b.t) fail("The fetched video does not play on the desktop."); else say(`The fetched video plays, ${b.w} wide, ${b.muted ? "without sound" : "WITH SOUND"}`); if (b && !b.muted) fail("A fetched video starts with sound."); q.close();
+  c = (await w.app("get_state")).config; c.library = c.library.filter((i) => i.id !== one.id); c.screens = before; await w.app("save_config", { config: c }); await nap(2);
+  const again = await click(); say(`Again: ${again}`); if ((await w.app("get_state")).config.library.some((i) => i.name === "Blue Hour")) fail("A removed wallpaper came back.");
+}
 
 /** Counts what a page draws. A picture would need more time than a PC without a graphics card has. */
 const count = `(() => { if (window.__drawn !== undefined) { window.__drawn = 0; return; } window.__drawn = 0; for (const k of ["drawArrays", "drawArraysInstanced", "drawElements"]) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.__drawn++; return f.apply(this, a); }; } })()`;
@@ -58,6 +84,7 @@ async function choose(w, name) {
 }
 
 async function tour() {
+  const server = await feed().catch((e) => (warn(`No test server: ${e.message}`), null));
   const p = await panel(); if (!p) return fail("The panel never opened.");
   const w = await open(p), tabs = await until(() => w.run(`[...document.querySelectorAll("nav [role=tab]")].map((t) => t.firstChild.textContent)`).then((t) => t.length && t), 60);
   if (!tabs) { await w.shot("panel-empty"); fail("The panel opened but stayed empty."); for (const e of w.errors) fail(e); return; }
@@ -72,6 +99,7 @@ async function tour() {
   // The heavy first wallpaper has been seen; now a light one, with the pet and "Start with Windows" on.
   s.config.extras.pet = s.config.settings.autostart = true; for (const m of s.monitors) s.config.screens[m.key] = "b-aurora"; Object.assign(s.config.settings, { fps: 24, quality: 0.5 }); // no graphics card here
   await w.app("save_config", { config: s.config }); await nap(8);
+  if (server) await fetched(w).catch((e) => fail(`Update wallpapers: ${e.message}`));
   await choose(w, "Spiral galaxy");
   await trail(w);
   const all = await pages(); say("Pages: " + all.map((x) => x.path).join(", "));
@@ -79,7 +107,7 @@ async function tour() {
   for (const [i, x] of all.filter((x) => /wall|pet/.test(x.path)).entries()) {
     try { const q = await open(x), name = x.path.slice(1, -5) + "-" + i; say(`${x.path}: ${await q.run(`document.querySelectorAll("canvas,svg,video,img").length + " pictures, text: " + document.body.innerText.trim().slice(0, 160).replace(/\\s+/g, " ")`)}`); await q.shot(name); for (const e of q.errors) warn(`${x.path}: ${e}`); q.close(); } catch (e) { warn(e.message); }
   }
-  for (const e of w.errors) warn(`Panel: ${e}`); w.close();
+  for (const e of w.errors) warn(`Panel: ${e}`); w.close(); server?.closeAllConnections(); server?.close();
 }
 
 if (!globalThis.WebSocket) { warn("Node 22 or newer is needed to look inside the app."); process.exit(0); }

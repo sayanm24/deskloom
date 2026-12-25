@@ -54,18 +54,19 @@ function useLeft(u: Status) {
   return left < 5 ? ", a few seconds left" : `, about ${Math.ceil(left / 5) * 5} seconds left`;
 }
 
-/** New versions of wallpapers don't need a new DeskLoom: from its release on GitHub, or from a pack that was downloaded. */
+/** New wallpapers don't need a new DeskLoom: from its releases on GitHub, or from a pack that was downloaded. */
 function Fresh() {
-  const { save } = useApp(), [waiting, setWaiting] = useState<string[]>([]), [said, say] = useState(""), [busy, setBusy] = useState(false);
+  const { save } = useApp(), [waiting, setWaiting] = useState<string[]>([]), [said, say] = useState(""), [busy, setBusy] = useState(false), [p, setP] = useState<{ at: number; of: number; done: number; total: number } | null>(null);
+  useEffect(() => { const u = listen<typeof p>("wallpapers", setP); return () => { u.then((f) => f()); }; }, []);
   useEffect(() => { invoke<{ waiting: string[] }>("update_wallpapers", { look: true }).then((r) => setWaiting(r.waiting)); }, []);
   const go = async () => {
     setBusy(true); say("");
-    const { got, trouble } = await invoke<{ got: Got[]; trouble: string }>("update_wallpapers", { look: false }), good = got.filter((g) => !g.error), n = good.length; if (n) keep(save, good); setWaiting([]); setBusy(false);
-    say([n ? `${good.slice(0, 3).map((g) => g.name).join(", ")}${n > 3 ? ` and ${n - 3} more are` : n > 1 ? " are" : " is"} up to date now.` : trouble ? "" : "All your wallpapers are the newest ones.", trouble, ...got.map((g) => g.error)].filter(Boolean).join(" "));
+    const { got, trouble } = await invoke<{ got: Got[]; trouble: string }>("update_wallpapers", { look: false }), good = got.filter((g) => !g.error), n = good.length; if (n) keep(save, good); setWaiting([]); setBusy(false); setP(null);
+    say([n ? `${good.slice(0, 3).map((g) => g.name).join(", ")}${n > 3 ? ` and ${n - 3} more are` : n > 1 ? " are" : " is"} in your library now.` : trouble ? "" : "All your wallpapers are the newest ones.", trouble, ...got.map((g) => g.error)].filter(Boolean).join(" "));
   };
   return <Group title="Wallpapers">
-    <div className="use"><button className={waiting.length ? "main" : ""} disabled={busy} onClick={go}>{busy ? "Updating…" : "Update wallpapers"}</button></div>
-    <p className="hint" role="status">{said || (waiting.length ? `A newer ${waiting.slice(0, 3).join(", ")} is waiting in your downloads.` : "Gets newer wallpapers from GitHub and from packs you downloaded. Your settings for them stay.")}</p>
+    <div className="use"><button className={waiting.length ? "main" : ""} disabled={busy} onClick={go}>{busy ? p ? `Getting ${p.at} of ${p.of}, ${Math.min(99, Math.floor(p.done / Math.max(1, p.total) * 100))}% of ${Math.max(1, Math.round(p.total / 1048576))} MB` : "Looking…" : "Update wallpapers"}</button></div>
+    <p className="hint" role="status">{said || (waiting.length ? `A newer ${waiting.slice(0, 3).join(", ")} is waiting in your downloads.` : "Gets new and newer wallpapers from GitHub and from packs you downloaded. Your settings stay, and wallpapers you removed don't come back.")}</p>
   </Group>;
 }
 

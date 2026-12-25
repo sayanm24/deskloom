@@ -3,6 +3,15 @@
 Each version's part becomes its GitHub release text and is shown inside the app, so write it for the people who use DeskLoom.
 Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold** and links below it.
 
+## 0.4.3 - 2026-12-26
+
+### New wallpapers without a new version
+- **Update wallpapers** in the Updates tab now also brings videos: MP4 and WebM files, and zips with videos or living pictures, that are published with any version of DeskLoom. You see how much there is to get and how far it is.
+- Videos that arrive this way start without sound. Turn it on with **Sound** under the wallpaper.
+- A newer copy replaces the old one and keeps your settings. A wallpaper you removed stays away.
+- When a file can't be used, DeskLoom says which one and why.
+- Every video has its own **Sound** switch now.
+
 ## 0.4.2 - 2026-12-25
 
 ### Anime live wallpapers

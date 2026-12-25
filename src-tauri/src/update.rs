@@ -5,6 +5,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     fs::{self, File},
     io::{self, Read, Write},
     path::Path,
@@ -38,22 +39,49 @@ pub struct Release {
     pub packs: Vec<Pack>,
 }
 
-/// A wallpaper that is published next to the installer as KEY.wallpaper.zip.
+/// Wallpapers that are published next to an installer: NAME.wallpaper.mp4, .webm or .zip.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Pack {
+    /// The whole file name.
     pub key: String,
     file: String,
-    size: u64,
+    pub size: u64,
     sha: String,
     /// When it was uploaded, in ms.
     pub when: u64,
 }
 impl Pack {
-    pub fn save(&self, to: &Path) -> Result<(), Fault> {
+    pub fn save(&self, to: &Path, tick: &mut dyn FnMut(u64)) -> Result<(), Fault> {
         let r = Release { file: self.file.clone(), size: self.size, sha: self.sha.clone(), ..Default::default() };
-        download(&r, to, &|| false, &mut |_| {})
+        download(&r, to, &|| false, tick)
     }
+}
+
+/// What came out of a published file, so it is fetched once and a wallpaper the user removed stays away.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Taken {
+    pub when: u64,
+    pub keys: Vec<String>,
+}
+
+/// The published files this PC should fetch, from all versions; the newest of each name. `have`: key and age of what is in the library.
+pub fn wanted(list: &[Release], taken: &HashMap<String, Taken>, have: &[(String, u64)]) -> Vec<Pack> {
+    let mut best: Vec<&Pack> = vec![];
+    for p in list.iter().flat_map(|r| &r.packs) {
+        match best.iter_mut().find(|b| b.key == p.key) {
+            Some(b) if b.when >= p.when => {}
+            Some(b) => *b = p,
+            None => best.push(p),
+        }
+    }
+    let here = |k: &str| have.iter().find(|h| h.0 == k).map(|h| h.1);
+    let new = |p: &&Pack| match taken.get(&p.key) {
+        Some(t) => p.when > t.when && (t.keys.is_empty() || t.keys.iter().any(|k| here(k).is_some())),
+        None => here(p.key.split(".wallpaper.").next().unwrap_or("")).is_none_or(|age| p.when > age),
+    };
+    best.into_iter().filter(new).cloned().collect()
 }
 
 /// Everything that can go wrong, so each case gets its own plain words.
@@ -182,7 +210,16 @@ pub fn history(md: &str, list: &[Release], here: &str, offer: Option<&Release>) 
 #[cfg(test)]
 thread_local!(static LOCAL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) });
 
+/// The self-test's own list of releases. It counts only together with the self-test's port, only on this PC, and never for an installer.
+fn feed() -> Option<String> {
+    std::env::var("DESKLOOM_DEBUG").ok()?;
+    std::env::var("DESKLOOM_FEED").ok().filter(|f| f.starts_with("http://127.0.0.1:"))
+}
+
 fn api() -> String {
+    if let Some(f) = feed() {
+        return f + "/api";
+    }
     #[cfg(test)]
     if let Some(l) = LOCAL.with(|l| Some(l.borrow().clone()).filter(|l| !l.is_empty())) {
         return l + "/api";
@@ -196,6 +233,9 @@ fn trusted(u: &Url, file: bool, first: bool) -> bool {
     #[cfg(test)]
     if LOCAL.with(|l| !l.borrow().is_empty() && u.as_str().starts_with(&*l.borrow())) {
         return true;
+    }
+    if feed().is_some_and(|f| u.as_str().starts_with(&(f + "/"))) {
+        return !file || u.path().contains(".wallpaper.");
     }
     let plain = u.scheme() == "https" && u.port().is_none() && u.username().is_empty() && u.password().is_none();
     plain
@@ -267,7 +307,8 @@ fn parse(json: &str) -> Result<Vec<Release>, Fault> {
                 d.unwrap_or("").to_ascii_lowercase()
             };
             let pack = |a: &Asset| {
-                let key = a.name.strip_suffix(".wallpaper.zip")?.to_string();
+                let ok = [".zip", ".mp4", ".webm"].iter().any(|e| a.name.strip_suffix(e).and_then(|n| n.strip_suffix(".wallpaper")).is_some_and(|n| !n.is_empty()));
+                let key = Some(a.name.clone()).filter(|n| ok && n.len() <= 120)?;
                 Some(Pack { key, file: a.browser_download_url.clone(), size: a.size, sha: sum(a), when: moment(a.updated_at.as_deref()?) }).filter(|p| !p.sha.is_empty())
             };
             let packs = e.assets.iter().filter_map(pack).take(200).collect();
@@ -656,18 +697,45 @@ pub mod app {
             match check() {
                 Err(f) => offline = Some(f.text()),
                 Ok(list) => {
-                    let packs = list.iter().find(|r| r.version == HERE).map(|r| r.packs.clone()).unwrap_or_default();
-                    for k in packs {
-                        let old = have.iter().find(|(key, _)| *key == k.key).map_or(0, |(_, home)| pack::age(home));
-                        if old >= k.when || fresh.iter().any(|f| f.key == k.key) {
-                            continue;
+                    let file = data_dir(&app).join("published.json");
+                    let mut taken: HashMap<String, Taken> = fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+                    let here: Vec<(String, u64)> = {
+                        let shared = app.state::<Shared>();
+                        let c = shared.cfg.lock().unwrap();
+                        let own = c.library.iter().filter_map(|i| Some((i.opts["pack"].as_str().filter(|k| !k.is_empty())?.to_string(), Path::new(&i.src).parent()?)));
+                        own.map(|(k, d)| (k, pack::age(d))).collect()
+                    };
+                    let new = wanted(&list, &taken, &here);
+                    let total: u64 = new.iter().map(|p| p.size).filter(|s| *s <= pack::WALL_MAX).sum();
+                    let mut before = 0;
+                    for (n, k) in new.iter().enumerate() {
+                        let mut keys = vec![];
+                        if k.size > pack::WALL_MAX {
+                            trouble.push(format!("{} is larger than 300 MB, so it was skipped.", k.key));
+                        } else {
+                            let tmp = std::env::temp_dir().join(format!("{TEMP}{:016x}.wall", rand::random::<u64>()));
+                            let mut told = 0;
+                            let res = k.save(&tmp, &mut |done| {
+                                if done >= told {
+                                    told = done + (1 << 20);
+                                    let _ = app.emit_to("panel", "wallpapers", json!({ "at": n + 1, "of": new.len(), "done": before + done, "total": total }));
+                                }
+                            });
+                            before += k.size;
+                            if let Err(f) = res {
+                                offline = Some(f.text());
+                                continue;
+                            }
+                            let (v, bad) = pack::published(&tmp, &k.key, &library);
+                            let _ = fs::remove_file(&tmp);
+                            keys = v.iter().filter_map(|v| v["key"].as_str().map(String::from)).collect();
+                            got.extend(v);
+                            trouble.extend(bad);
                         }
-                        let zip = std::env::temp_dir().join(format!("{TEMP}{:016x}.zip", rand::random::<u64>()));
-                        match k.save(&zip) {
-                            Ok(()) => take(&zip, &k.key),
-                            Err(f) => offline = Some(f.text()),
-                        }
-                        let _ = fs::remove_file(zip);
+                        taken.insert(k.key.clone(), Taken { when: k.when, keys });
+                    }
+                    if !new.is_empty() {
+                        let _ = fs::write(&file, serde_json::to_vec(&taken).unwrap_or_default());
                     }
                     change(&app, |l| {
                         l.book.list = list;
@@ -835,7 +903,26 @@ mod tests {
             r#""assets":[{{"name":"river.wallpaper.zip","size":5,"browser_download_url":"https://github.com/x","digest":{sha},"updated_at":"2026-12-24T20:37:00Z"}},{{"name":"nosum.wallpaper.zip","size":5,"browser_download_url":"x","digest":null,"updated_at":"2026-12-24T20:37:00Z"}},"#
         ));
         let v = parse(&format!("[{json}]")).unwrap();
-        assert_eq!(v[0].packs.iter().map(|p| (p.key.as_str(), p.when)).collect::<Vec<_>>(), [("river", 1_798_144_620_000)]);
+        assert_eq!(v[0].packs.iter().map(|p| (p.key.as_str(), p.when)).collect::<Vec<_>>(), [("river.wallpaper.zip", 1_798_144_620_000)]);
+    }
+
+    #[test]
+    fn fetches_a_wallpaper_once() {
+        let p = |key: &str, when| Pack { key: key.into(), when, ..Default::default() };
+        let r = |packs| Release { packs, ..Default::default() };
+        let list = [r(vec![p("sea.wallpaper.mp4", 50)]), r(vec![p("sea.wallpaper.mp4", 20), p("old.wallpaper.zip", 30)])];
+        let names = |t: &[(&str, u64, &[&str])], have: &[(&str, u64)]| {
+            let t = t.iter().map(|(n, when, k)| (n.to_string(), Taken { when: *when, keys: k.iter().map(|k| k.to_string()).collect() })).collect();
+            let have: Vec<_> = have.iter().map(|(k, a)| (k.to_string(), *a)).collect();
+            wanted(&list, &t, &have).into_iter().map(|p| (p.key.split('.').next().unwrap().to_string(), p.when)).collect::<Vec<_>>()
+        };
+        let both = vec![("sea".to_string(), 50), ("old".to_string(), 30)];
+        assert_eq!(names(&[], &[]), both, "new on this PC");
+        assert_eq!(names(&[("sea.wallpaper.mp4", 50, &["sea"])], &[("sea", 9)]), both[1..], "already here");
+        assert_eq!(names(&[("sea.wallpaper.mp4", 20, &["sea"])], &[("sea", 9)]), both, "replaced by a newer one");
+        assert_eq!(names(&[("sea.wallpaper.mp4", 20, &["sea"])], &[]), both[1..], "removed by the user");
+        assert_eq!(names(&[("sea.wallpaper.mp4", 20, &[])], &[]), both, "was broken, is new now");
+        assert_eq!(names(&[], &[("old", 99)]), both[..1], "came from a zip");
     }
 
     /// A tiny web server; the answer for each path is a status line with headers, and a body.
