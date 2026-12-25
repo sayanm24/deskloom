@@ -211,9 +211,9 @@ fn check(p: &Value) -> Result<BTreeSet<String>, String> {
     Ok(need)
 }
 
-/// When a pack was made, in ms. Packs from before 25 December 2026 don't say.
+/// When a pack was made, in ms. It is text, because a number this large would be refused as impossible. Packs from before 25 December 2026 don't say.
 fn made(p: &Value) -> Option<u64> {
-    p["made"].as_u64()
+    p["made"].as_str()?.parse().ok()
 }
 fn changed(p: &Path) -> u64 {
     let t = fs::metadata(p).and_then(|m| m.modified()).ok();
@@ -511,7 +511,7 @@ mod tests {
             let mut v = good();
             v["id"] = json!("snow");
             if let Some(m) = made {
-                v["made"] = json!(m);
+                v["made"] = json!((1_798_185_000_000 + m).to_string());
             }
             v
         };
