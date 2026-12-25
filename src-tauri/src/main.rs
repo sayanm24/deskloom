@@ -608,7 +608,7 @@ async fn save_asset(app: AppHandle, name: String, data: String) -> Result<String
 /// Adds the living pictures in a zip to the library folder.
 #[tauri::command]
 async fn import_pack(app: AppHandle, path: String) -> Result<Vec<Value>, String> {
-    pack::import(Path::new(&path), &data_dir(&app).join("library"))
+    pack::import(Path::new(&path), &data_dir(&app).join("library"), None)
 }
 
 /// Removes files DeskLoom made itself. The user's own originals are never touched.
@@ -668,7 +668,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state, wall_info, wall_ready, prepare, find_packs, save_config, pet_size, stream_link, control, toggle_todo, inspect_paths, save_asset, delete_assets, import_pack,
             set_lock_image, fetch_feed, open_url, list_folder, stats::system_stats, stats::now_playing, pointer::set_pointer, pointer::read_pointer,
-            update::app::update_status, update::app::update_check, update::app::update_seen, update::app::update_get, update::app::update_cancel, update::app::update_install
+            update::app::update_status, update::app::update_check, update::app::update_seen, update::app::update_wallpapers, update::app::update_get, update::app::update_cancel, update::app::update_install
         ])
         .on_window_event(|w, e| {
             if let (WindowEvent::Moved(p), "pet") = (e, w.label()) {

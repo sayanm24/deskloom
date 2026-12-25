@@ -6,7 +6,7 @@ use std::{
     collections::{BTreeSet, HashMap},
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const MB: u64 = 1 << 20;
@@ -211,12 +211,76 @@ fn check(p: &Value) -> Result<BTreeSet<String>, String> {
     Ok(need)
 }
 
-/// Copies every wallpaper in the zip into `library` and describes each for the panel.
-pub fn import(zip: &Path, library: &Path) -> Result<Vec<Value>, String> {
+/// When a pack was made, in ms. Packs from before 25 December 2026 don't say.
+fn made(p: &Value) -> Option<u64> {
+    p["made"].as_u64()
+}
+fn changed(p: &Path) -> u64 {
+    let t = fs::metadata(p).and_then(|m| m.modified()).ok();
+    t.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
+}
+/// How new the installed copy of a pack is, in ms.
+pub fn age(home: &Path) -> u64 {
+    let p = home.join("pack.json");
+    let own = fs::read(&p).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| made(&v));
+    own.unwrap_or(0).max(changed(&p))
+}
+
+/// A newer copy of an installed wallpaper that lies in a folder.
+pub struct Fresh {
+    pub key: String,
+    pub name: String,
+    pub zip: PathBuf,
+    when: u64,
+}
+/// Looks through the zips in `dirs` for newer copies of the wallpapers in `have` (key and folder); the newest of each wins.
+/// A pack that says when it was made is compared by that, any other by the age of its file. The same pictures again are not news.
+pub fn fresher(dirs: &[PathBuf], have: &[(String, PathBuf)]) -> Vec<Fresh> {
+    let mut best: Vec<Fresh> = vec![];
+    for zip in dirs.iter().flat_map(|d| zips(d)) {
+        let Some((mut f, all, names)) = open(&zip) else { continue };
+        for n in names {
+            let Some(v) = read(&mut f, &all[&n], 4 * MB).and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { continue };
+            let Some((key, home)) = have.iter().find(|(k, _)| Some(k.as_str()) == v["id"].as_str()) else { continue };
+            let here = fs::read(home.join("pack.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or_default();
+            let newer = match (made(&v), made(&here)) {
+                (Some(a), Some(b)) => a > b,
+                (a, b) => b.is_none() && (a.is_some() || changed(&zip) > changed(&home.join("pack.json"))),
+            };
+            let Ok(need) = check(&v) else { continue };
+            let d = n.trim_end_matches("pack.json");
+            let same = |n: &str| {
+                let (Some(e), Ok(b)) = (all.get(&format!("{d}{n}")), fs::read(home.join(n))) else { return false };
+                let mut c = Crc::new();
+                c.update(&b);
+                e.size == b.len() as u64 && e.crc == c.sum()
+            };
+            if !newer || (same("pack.json") && need.iter().all(|n| same(n))) {
+                continue;
+            }
+            let x = Fresh { key: key.clone(), name: v["name"].as_str().unwrap_or("").into(), zip: zip.clone(), when: made(&v).unwrap_or(0).max(changed(&zip)) };
+            match best.iter_mut().find(|b| b.key == x.key) {
+                Some(b) if b.when >= x.when => {}
+                Some(b) => *b = x,
+                None => best.push(x),
+            }
+        }
+    }
+    best
+}
+
+/// Copies the wallpapers in the zip into `library` and describes each for the panel. `only`: just the ones with these keys.
+pub fn import(zip: &Path, library: &Path, only: Option<&[String]>) -> Result<Vec<Value>, String> {
     let mut f = File::open(zip).map_err(|_| "This file could not be opened.".to_string())?;
     let all = list(&mut f).ok_or("This is not a zip file DeskLoom can read.")?;
     let mut packs: Vec<&str> = all.keys().filter_map(|n| n.strip_suffix("pack.json")).filter(|d| d.is_empty() || (d.ends_with('/') && d.matches('/').count() <= 2)).collect();
     packs.sort_unstable();
+    if let Some(keys) = only {
+        packs.retain(|d| {
+            let v = read(&mut f, &all[&format!("{d}pack.json")], 4 * MB).and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            v.is_some_and(|v| keys.iter().any(|k| v["id"].as_str() == Some(k)))
+        });
+    }
     if packs.is_empty() {
         return Err("There is no DeskLoom wallpaper in this zip file.".into());
     }
@@ -240,18 +304,23 @@ pub fn import(zip: &Path, library: &Path) -> Result<Vec<Value>, String> {
     Ok(done)
 }
 
+fn zips(dir: &Path) -> Vec<PathBuf> {
+    let Ok(d) = fs::read_dir(dir) else { return vec![] };
+    d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip"))).take(200).collect()
+}
+/// A zip that holds wallpapers, and the names of their pack.json files.
+fn open(p: &Path) -> Option<(File, HashMap<String, Entry>, Vec<String>)> {
+    let mut f = File::open(p).ok()?;
+    let all = list(&mut f)?;
+    let mut names: Vec<_> = all.keys().filter(|n| (*n == "pack.json" || n.ends_with("/pack.json")) && n.matches('/').count() <= 2).cloned().collect();
+    names.sort_unstable();
+    (!names.is_empty() && names.len() <= 40).then_some((f, all, names))
+}
+
 /// The packs lying in a folder: where, and the key and name of every wallpaper in them.
 pub fn look(dir: &Path) -> Vec<Value> {
-    let Ok(d) = fs::read_dir(dir) else { return vec![] };
-    let zips = d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip"))).take(200);
-    zips.filter_map(|p| {
-        let mut f = File::open(&p).ok()?;
-        let all = list(&mut f)?;
-        let mut names: Vec<_> = all.keys().filter(|n| (*n == "pack.json" || n.ends_with("/pack.json")) && n.matches('/').count() <= 2).cloned().collect();
-        names.sort_unstable();
-        if names.is_empty() || names.len() > 40 {
-            return None;
-        }
+    zips(dir).into_iter().filter_map(|p| {
+        let (mut f, all, names) = open(&p)?;
         let inside: Vec<Value> = names.iter().filter_map(|n| {
             let v: Value = serde_json::from_slice(&read(&mut f, &all[n], 4 * MB)?).ok()?;
             check(&v).ok()?;
@@ -361,7 +430,7 @@ mod tests {
         fs::create_dir_all(d.join("lib")).unwrap();
         let list: Vec<(&str, Vec<u8>)> = f.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
         fs::write(d.join("x.zip"), zip(&list, lie)).unwrap();
-        let r = import(&d.join("x.zip"), &d.join("lib"));
+        let r = import(&d.join("x.zip"), &d.join("lib"), None);
         let left = fs::read_dir(d.join("lib")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         let _ = fs::remove_dir_all(d);
         (r, left)
@@ -426,6 +495,44 @@ mod tests {
         no(files(&good(), ""), Some(u32::MAX), "too large");
         no(vec![("readme.txt".into(), vec![1])], None, "no DeskLoom wallpaper");
     }
+    #[test]
+    fn finds_newer_copies() {
+        let d = std::env::temp_dir().join(format!("deskloom-fresh-{:x}", rand::random::<u64>()));
+        let (home, dirs) = (d.join("lib"), [d.join("down")]);
+        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&dirs[0]).unwrap();
+        let put = |name: &str, p: &Value, back: Vec<u8>| {
+            let mut f = files(p, "a/");
+            f[1].1 = back;
+            let list: Vec<(&str, Vec<u8>)> = f.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
+            fs::write(dirs[0].join(name), zip(&list, None)).unwrap();
+        };
+        let p = |made: Option<u64>| {
+            let mut v = good();
+            v["id"] = json!("snow");
+            if let Some(m) = made {
+                v["made"] = json!(m);
+            }
+            v
+        };
+        let settle = |v: &Value| files(v, "").into_iter().for_each(|(n, b)| fs::write(home.join(n), b).unwrap());
+        let have = [("snow".to_string(), home.clone())];
+        let find = || fresher(&dirs, &have).iter().map(|f| f.zip.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>();
+        settle(&p(None));
+        put("same.zip", &p(None), png(640, 360));
+        assert!(find().is_empty(), "the same pictures are no news");
+        put("new.zip", &p(Some(20)), png(640, 361));
+        assert_eq!(find(), ["new.zip"]);
+        assert!(fresher(&dirs, &[("other".into(), home.clone())]).is_empty());
+        settle(&p(Some(20)));
+        put("new.zip", &p(Some(10)), png(640, 362));
+        assert!(find().is_empty(), "never goes back");
+        let got = import(&dirs[0].join("new.zip"), &d.join("lib2"), Some(&["snow".into()])).unwrap();
+        assert_eq!(got.len(), 1);
+        assert!(import(&dirs[0].join("new.zip"), &d.join("lib2"), Some(&["else".into()])).is_err());
+        let _ = fs::remove_dir_all(d);
+    }
+
     #[test]
     fn removes_only_packs() {
         let d = std::env::temp_dir().join(format!("deskloom-pack-{:x}", rand::random::<u64>()));

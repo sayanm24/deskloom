@@ -6,7 +6,8 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - UI only, in a browser with fake Windows side: `npm i`, `npm run dev`
 - Real app on Windows with live reload: `npm install`, `npx tauri dev`
 - Windows installer: `npx tauri build`, output in src-tauri\target\release\bundle\nsis (needs Rust + VS C++ Build Tools)
-- Repair a version that is out: put "[same version]" in the first line of the commit on main
+- Repair a version that is out: put "[same version]" in the first line of the commit on main. The notes get `<!-- build N -->`, so apps with an older build of the same version are offered the repair
+- Publish a wallpaper without a new version: upload KEY.wallpaper.zip (one pack, id KEY) to the release; "Update wallpapers" fetches it. Only art we may share: fan pictures stay private and are updated from a zip in Downloads
 - Release: raise `version` in tauri.conf.json, package.json, package-lock.json and Cargo.toml, write CHANGELOG.md, push a v* branch for the Windows test, then main. GitHub Actions (.github/workflows/build.yml) builds the installer and makes the release
 - From Linux: `npx tauri build --target x86_64-pc-windows-gnu --bundles nsis`
 - Settings live in %APPDATA%\app.deskloom.desktop\config.json

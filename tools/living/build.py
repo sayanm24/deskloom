@@ -261,6 +261,7 @@ class Builder:
         std = dict(wind=dict(label='Wind'), effects=dict(label=getattr(s, 'std_fx', 'Effects')), depth=dict(label='Depth'), glow=dict(label='Glow'))
         P['settings'] = [dict(k=k, type='range', d=s.std[k], **v) for k, v in std.items() if s.std.get(k) is not None] + s.own + ([dict(k='blink', label='Blinking', type='switch', d=True), dict(k='gaze', label='Eyes follow the mouse', type='switch', d=True)] if P['eyes'] else [])
         s.make_maps(); s.used |= {e['img'] for e in P['eyes']} | {e['mesh'] for e in P['eyes']}
+        P['made'] = int(time.time() * 1000)  # so DeskLoom knows which copy is newer
         json.dump(P, open(f'{s.dir}/pack/pack.json', 'w'), separators=(',', ':'), default=lambda v: v.item() if hasattr(v, 'item') else list(v))
         for f in os.listdir(f'{s.dir}/pack'):
             if f not in s.used: os.remove(f'{s.dir}/pack/{f}')

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke, listen } from "../lib/api";
+import { keep, type Got } from "./packs";
 import { useApp } from "./store";
 import { Group, Switch } from "./ui";
 
@@ -53,6 +54,21 @@ function useLeft(u: Status) {
   return left < 5 ? ", a few seconds left" : `, about ${Math.ceil(left / 5) * 5} seconds left`;
 }
 
+/** New versions of wallpapers don't need a new DeskLoom: from its release on GitHub, or from a pack that was downloaded. */
+function Fresh() {
+  const { save } = useApp(), [waiting, setWaiting] = useState<string[]>([]), [said, say] = useState(""), [busy, setBusy] = useState(false);
+  useEffect(() => { invoke<{ waiting: string[] }>("update_wallpapers", { look: true }).then((r) => setWaiting(r.waiting)); }, []);
+  const go = async () => {
+    setBusy(true); say("");
+    const { got, trouble } = await invoke<{ got: Got[]; trouble: string }>("update_wallpapers", { look: false }), good = got.filter((g) => !g.error), n = good.length; if (n) keep(save, good); setWaiting([]); setBusy(false);
+    say([n ? `${good.slice(0, 3).map((g) => g.name).join(", ")}${n > 3 ? ` and ${n - 3} more are` : n > 1 ? " are" : " is"} up to date now.` : trouble ? "" : "All your wallpapers are the newest ones.", trouble, ...got.map((g) => g.error)].filter(Boolean).join(" "));
+  };
+  return <Group title="Wallpapers">
+    <div className="use"><button className={waiting.length ? "main" : ""} disabled={busy} onClick={go}>{busy ? "Updating…" : "Update wallpapers"}</button></div>
+    <p className="hint" role="status">{said || (waiting.length ? `A newer ${waiting.slice(0, 3).join(", ")} is waiting in your downloads.` : "Gets newer wallpapers from GitHub and from packs you downloaded. Your settings for them stay.")}</p>
+  </Group>;
+}
+
 export function Updates({ u }: { u: Status }) {
   const { cfg, save } = useApp(), { phase, next, here, trouble } = u, s = cfg.settings.updates, left = useLeft(u);
   // Said once: the news stays on this page until it is left, and never comes back by itself.
@@ -61,10 +77,11 @@ export function Updates({ u }: { u: Status }) {
   const last = u.checked ? `Last checked ${when(u.checked)}.` : "Not checked yet.", noSum = phase === "found" && !next?.sha;
   const page = <button className="main" onClick={() => web(next?.page ?? u.releases)}>Open the release page</button>, check = (t: string, main = false) => <button className={main ? "main" : ""} disabled={busy} onClick={() => invoke("update_check")}>{t}</button>, get = (t: string, main = true) => <button className={main ? "main" : ""} onClick={() => invoke("update_get")}>{t}</button>;
   const again = (main: boolean) => trouble?.stage === "check" || !next ? check("Check again", main) : get("Download again", main);
+  const fix = !!next && next.version === here;
   const [title, line, acts]: [string, ReactNode, ReactNode] =
     phase === "checking" ? ["Looking for a newer version", "Asking GitHub.", check("Checking…")]
     : phase === "found" ? noSum ? ["A new version is here", "GitHub lists no checksum for this version, so DeskLoom can't tell whether the file is intact and won't install it for you. You can get it from the release page.", <>{page}{check("Check now")}</>]
-      : ["A new version is here", `Released ${day(next!.date)}. ${last}`, <>{get(`Download ${mb(next!.size)} MB`)}{check("Check now")}</>]
+      : [fix ? `${here} has been repaired` : "A new version is here", fix ? `The number is the same, but wallpapers or features in it are newer than yours. ${last}` : `Released ${day(next!.date)}. ${last}`, <>{get(`Download ${mb(next!.size)} MB`)}{check("Check now")}</>]
     : phase === "downloading" ? [`Downloading version ${next!.version}`, <span className="count">{mb(u.done)} of {mb(next!.size)} MB{left}</span>, <button onClick={() => invoke("update_cancel")}>Cancel</button>]
     : phase === "ready" ? [`Version ${next!.version} is ready`, "The file is the same as the one on GitHub. DeskLoom closes, a small window shows the progress, and the new version opens by itself. Your wallpapers and settings stay as they are.", <button className="main" onClick={() => invoke("update_install")}>Install and restart</button>]
     : phase === "installing" ? [`Installing version ${next?.version}`, "DeskLoom closes now. The new version opens by itself.", null]
@@ -73,9 +90,10 @@ export function Updates({ u }: { u: Status }) {
     : phase === "current" ? ["You have the newest version", last, check("Check now")] : [`You have DeskLoom ${here}`, last, check("Check now", true)];
   return <div className="updates">
     <div className="up-now">
-      <div className={"jump " + phase} aria-hidden style={{ fontSize: (here + (next?.version ?? "")).length > 12 ? 36 : undefined }}><b>{here}</b>{(next || busy) && <i style={{ "--p": phase === "downloading" ? u.done / next!.size : phase === "ready" || phase === "installing" ? 1 : 0 } as never} />}{next ? <b className="to">{next.version}</b> : null}</div>
+      <div className={"jump " + phase} aria-hidden style={{ fontSize: (here + (next?.version ?? "")).length > 12 ? 36 : undefined }}><b>{here}</b>{((next && !fix) || busy) && <i style={{ "--p": phase === "downloading" ? u.done / next!.size : phase === "ready" || phase === "installing" ? 1 : 0 } as never} />}{next && !fix ? <b className="to">{next.version}</b> : null}</div>
       <div className="up-say"><div role="status"><h1>{title}</h1></div><p>{line}</p></div>
       {acts && <div className="use">{acts}</div>}
+      <Fresh />
       <Group title="Looking for updates">
         <Switch label="Check automatically" note="Shortly after DeskLoom starts, then once a day." on={s.auto} set={(v) => save((c) => { c.settings.updates.auto = v; })} />
         <Switch label="Tell me on the desktop" note="One Windows message for each new version, and a note on the tray icon." on={s.notify} set={(v) => save((c) => { c.settings.updates.notify = v; })} />
@@ -83,7 +101,7 @@ export function Updates({ u }: { u: Status }) {
       </Group>
     </div>
     <div className="up-notes">
-      {top && <section key={top.version}><header><h2>{next ? "What's new in " : "What's in "}{top.version}</h2><span>{day(top.date)}</span></header><Notes text={top.notes} /></section>}
+      {top && <section key={top.version}><header><h2>{next ? fix ? "What's in " : "What's new in " : "What's in "}{top.version}</h2><span>{day(top.date)}</span></header><Notes text={top.notes} /></section>}
       {u.older.length > (next ? 0 : 1) && <><h2>Earlier versions</h2>{u.older.filter((r) => r !== top).map((r) => <details key={r.version}><summary><b>{r.version}</b>{r.version === here && <em>You have this one</em>}<span>{day(r.date)}</span></summary><Notes text={r.notes} /></details>)}</>}
       <button className="link" onClick={() => web(u.releases)}>All versions on GitHub</button>
     </div>

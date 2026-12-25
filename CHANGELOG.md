@@ -10,6 +10,10 @@ Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold
 - Packs made for DeskLoom add themselves. Leave a file named **DeskLoom ... .zip** in Downloads, on your desktop or in Documents, open DeskLoom, and its wallpapers are in your library. Other packs still ask first.
 - A newer version of a pack updates the wallpapers you have and keeps your settings. A wallpaper you removed stays away.
 
+### Update wallpapers
+- **Update wallpapers** in the Updates tab: one click gets newer versions of your living pictures, from GitHub and from packs you downloaded. They are replaced in place, and your settings for them stay.
+- When a version is repaired without getting a new number, the Updates tab now notices it and installs the repair for you. This starts with the copy of 25 December: if you had 0.4.2 before that, install it by hand one last time.
+
 The pictures belong to the people who made them, so packs are not part of the DeskLoom download.
 
 ## 0.4.1 - 2026-12-24

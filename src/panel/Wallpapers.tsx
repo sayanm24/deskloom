@@ -4,12 +4,12 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { inTauri, invoke, url } from "../lib/api";
 import { loadImage, mount } from "../lib/wallpaper";
 import { groupOf, itemFor, uid, type Item, type Kind } from "../lib/types";
+import { folderOf, keep, type Got } from "./packs";
 import { useApp } from "./store";
 import { Group, Pick, Switch } from "./ui";
 
 const TW = 384, TH = 216;
 /** The library folder that holds an imported pack. */
-const folderOf = (i: Item) => i.src.split(/[\\/]/).slice(-2)[0];
 /** Renders one frame off screen: small for the library, full size for the lock screen. */
 export const thumb = (item: Item) => still(item, TW, TH);
 export async function still(item: Item, w: number, hh: number): Promise<string> {
@@ -40,11 +40,9 @@ export function Wallpapers() {
   const unpack = async (path: string): Promise<[string, "anime" | "mine"] | null> => {
     setBusy((b) => b + 1);
     try {
-      const got = await invoke<{ id: string; name: string; group: string | null; key: string; src: string; thumb: string; error?: string }[]>("import_pack", { path }), good = got.filter((g) => !g.error), old: string[] = []; let last: Item | null = null;
-      save((c) => { for (const g of good) { const x = c.library.find((i) => i.kind === "living" && g.key && i.opts.pack === g.key), own = { group: g.group, pack: g.key }; if (x) { old.push(folderOf(x)); Object.assign(x, { name: g.name, src: g.src, thumb: g.thumb, opts: { ...x.opts, ...own } }); last = x; } else c.library.push((last = { id: g.id, name: g.name, kind: "living", src: g.src, thumb: g.thumb, rot: true, opts: own })); } });
-      if (old.length) setTimeout(() => invoke("delete_assets", { names: old }), 4000);
+      const got = await invoke<Got[]>("import_pack", { path }), good = got.filter((g) => !g.error), last = keep(save, good);
       say(got.find((g) => g.error)?.error ?? (good.length > 1 ? `${good.length} living pictures are in your library.` : `${good[0].name} is in your library.`));
-      return last && [(last as Item).id, groupOf(last) === "anime" ? "anime" : "mine"];
+      return last && [last.id, groupOf(last) === "anime" ? "anime" : "mine"];
     } catch (e) { say(e instanceof Error ? e.message : String(e)); return null; } finally { setBusy((b) => b - 1); }
   };
   const add = async (paths: string[]) => {

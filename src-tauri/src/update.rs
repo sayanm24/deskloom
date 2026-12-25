@@ -15,6 +15,10 @@ use url::Url;
 const HERE: &str = env!("CARGO_PKG_VERSION");
 const PAGE: &str = "https://github.com/sayanm24/deskloom/releases";
 const NOTES: &str = include_str!("../../CHANGELOG.md");
+/// Which run of build.yml made this program. A version can be repaired without a new number; its notes then carry a higher one.
+fn build() -> u64 {
+    option_env!("GITHUB_RUN_NUMBER").and_then(|n| n.parse().ok()).unwrap_or(0)
+}
 /// Start of our folders in the temp folder.
 const TEMP: &str = "DeskLoom-update-";
 
@@ -29,6 +33,27 @@ pub struct Release {
     pub size: u64,
     /// SHA-256 in hex; empty if GitHub gave none, and then it is never installed from here.
     pub sha: String,
+    /// The run of build.yml that made it, 0 if its notes don't say.
+    pub build: u64,
+    pub packs: Vec<Pack>,
+}
+
+/// A wallpaper that is published next to the installer as KEY.wallpaper.zip.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Pack {
+    pub key: String,
+    file: String,
+    size: u64,
+    sha: String,
+    /// When it was uploaded, in ms.
+    pub when: u64,
+}
+impl Pack {
+    pub fn save(&self, to: &Path) -> Result<(), Fault> {
+        let r = Release { file: self.file.clone(), size: self.size, sha: self.sha.clone(), ..Default::default() };
+        download(&r, to, &|| false, &mut |_| {})
+    }
 }
 
 /// Everything that can go wrong, so each case gets its own plain words.
@@ -104,6 +129,21 @@ fn newest_first(v: &mut [Release]) {
 pub fn newer(list: &[Release], here: &str) -> Option<Release> {
     let here = ver(here)?;
     list.first().filter(|r| ver(&r.version).is_some_and(|v| v.cmp_precedence(&here).is_gt())).cloned()
+}
+
+/// This very version, repaired after the copy on this PC was made. A copy that doesn't know its build never asks.
+pub fn repaired(list: &[Release], here: &str, build: u64) -> Option<Release> {
+    list.iter().find(|r| build > 0 && r.version == here && r.build > build).cloned()
+}
+
+/// "2026-12-24T20:37:00Z" in ms.
+fn moment(s: &str) -> u64 {
+    let n: Vec<i64> = s.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect();
+    let [y, m, d, h, min, sec, ..] = n[..] else { return 0 };
+    // Days since 1970, counted in years that begin in March.
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719_468;
+    ((((days * 24 + h) * 60 + min) * 60 + sec) * 1000).max(0) as u64
 }
 
 /// "## 0.3.0 - 2026-12-23" starts a version in CHANGELOG.md. build.yml cuts it the same way.
@@ -205,6 +245,7 @@ fn parse(json: &str) -> Result<Vec<Release>, Fault> {
         size: u64,
         browser_download_url: String,
         digest: Option<String>,
+        updated_at: Option<String>,
     }
     #[derive(Deserialize)]
     struct Entry {
@@ -221,13 +262,26 @@ fn parse(json: &str) -> Result<Vec<Release>, Fault> {
         .filter(|e| !e.draft)
         .filter_map(|e| {
             let version = ver(&e.tag_name)?.to_string();
+            let sum = |a: &Asset| {
+                let d = a.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).filter(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit()));
+                d.unwrap_or("").to_ascii_lowercase()
+            };
+            let pack = |a: &Asset| {
+                let key = a.name.strip_suffix(".wallpaper.zip")?.to_string();
+                Some(Pack { key, file: a.browser_download_url.clone(), size: a.size, sha: sum(a), when: moment(a.updated_at.as_deref()?) }).filter(|p| !p.sha.is_empty())
+            };
+            let packs = e.assets.iter().filter_map(pack).take(200).collect();
             let a = e.assets.into_iter().find(|a| a.name == installer(&version))?;
-            let sha = a.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).filter(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit()));
+            let sha = sum(&a);
+            let body = e.body.unwrap_or_default();
+            let build = body.split("<!-- build ").nth(1).and_then(|b| b.split(' ').next()).and_then(|n| n.parse().ok()).unwrap_or(0);
             Some(Release {
                 date: e.published_at.unwrap_or_default(),
-                notes: e.body.unwrap_or_default().chars().take(20_000).collect(),
+                notes: body.chars().take(20_000).collect(),
                 page: if e.html_url.starts_with(PAGE) { e.html_url } else { PAGE.into() },
-                sha: sha.unwrap_or("").to_ascii_lowercase(),
+                sha,
+                build,
+                packs,
                 file: a.browser_download_url,
                 size: a.size,
                 version,
@@ -348,7 +402,7 @@ impl Book {
 #[cfg(windows)]
 pub mod app {
     use super::*;
-    use crate::{data_dir, Shared};
+    use crate::{data_dir, pack, Shared};
     use serde_json::{json, Value};
     use std::{
         path::PathBuf,
@@ -387,7 +441,7 @@ pub mod app {
             matches!(self.phase, "checking" | "downloading" | "ready" | "installing")
         }
         fn next(&self) -> Option<Release> {
-            self.target.clone().or_else(|| newer(&self.book.list, HERE))
+            self.target.clone().or_else(|| on_offer(&self.book.list))
         }
         fn rest(&mut self) {
             (self.phase, self.target, self.fault) = ("", None, None);
@@ -417,6 +471,10 @@ pub mod app {
     static ITEM: OnceLock<MenuItem<Wry>> = OnceLock::new();
     /// A toast must stay alive for its click to arrive.
     static TOAST: Mutex<Option<ToastNotification>> = Mutex::new(None);
+
+    fn on_offer(list: &[Release]) -> Option<Release> {
+        newer(list, HERE).or_else(|| repaired(list, HERE, build()))
+    }
 
     fn change(app: &AppHandle, f: impl FnOnce(&mut Live)) {
         let v = {
@@ -480,8 +538,9 @@ pub mod app {
                     if by_hand || (l.phase, l.stage) == ("failed", "check") {
                         l.rest();
                     }
-                    if let Some(r) = l.next().filter(|r| r.version != l.book.told) {
-                        l.book.told = r.version.clone();
+                    let name = |r: &Release| if r.version == HERE { format!("{HERE}+{}", r.build) } else { r.version.clone() };
+                    if let Some(r) = l.next().filter(|r| name(r) != l.book.told) {
+                        l.book.told = name(&r);
                         tell = (!by_hand && wish.notify).then_some(r.version);
                     }
                     l.book.save(&book(app));
@@ -567,6 +626,63 @@ pub mod app {
         v
     }
 
+    /// Newer copies of the wallpapers in the library: from this version's release on GitHub, and from packs in the folders where
+    /// downloads end up. With `look` it only names what waits on this PC and asks nobody.
+    #[tauri::command]
+    pub async fn update_wallpapers(app: AppHandle, look: bool) -> Value {
+        tauri::async_runtime::spawn_blocking(move || {
+            let p = app.path();
+            let dirs: Vec<PathBuf> = [p.download_dir(), p.desktop_dir(), p.document_dir()].into_iter().flatten().collect();
+            let library = data_dir(&app).join("library");
+            let have: Vec<(String, PathBuf)> = {
+                let shared = app.state::<Shared>();
+                let c = shared.cfg.lock().unwrap();
+                let living = c.library.iter().filter(|i| i.kind == "living");
+                living.filter_map(|i| Some((i.opts["pack"].as_str().filter(|k| !k.is_empty())?.to_string(), Path::new(&i.src).parent()?.to_path_buf()))).collect()
+            };
+            let fresh = pack::fresher(&dirs, &have);
+            if look {
+                return json!({ "waiting": fresh.iter().map(|f| &f.name).collect::<Vec<_>>() });
+            }
+            let (mut got, mut trouble) = (vec![], vec![]);
+            let mut take = |zip: &Path, key: &str| match pack::import(zip, &library, Some(&[key.to_string()])) {
+                Ok(v) => got.extend(v),
+                Err(e) => trouble.push(e),
+            };
+            for f in &fresh {
+                take(&f.zip, &f.key);
+            }
+            let mut offline = None;
+            match check() {
+                Err(f) => offline = Some(f.text()),
+                Ok(list) => {
+                    let packs = list.iter().find(|r| r.version == HERE).map(|r| r.packs.clone()).unwrap_or_default();
+                    for k in packs {
+                        let old = have.iter().find(|(key, _)| *key == k.key).map_or(0, |(_, home)| pack::age(home));
+                        if old >= k.when || fresh.iter().any(|f| f.key == k.key) {
+                            continue;
+                        }
+                        let zip = std::env::temp_dir().join(format!("{TEMP}{:016x}.zip", rand::random::<u64>()));
+                        match k.save(&zip) {
+                            Ok(()) => take(&zip, &k.key),
+                            Err(f) => offline = Some(f.text()),
+                        }
+                        let _ = fs::remove_file(zip);
+                    }
+                    change(&app, |l| {
+                        l.book.list = list;
+                        l.book.checked = now();
+                        l.book.save(&book(&app));
+                    });
+                }
+            }
+            trouble.extend(offline);
+            json!({ "got": got, "trouble": trouble.join(" ") })
+        })
+        .await
+        .unwrap_or_else(|_| json!({ "got": [], "trouble": "The wallpapers could not be updated. Try again." }))
+    }
+
     #[tauri::command]
     pub async fn update_check(app: AppHandle, window: WebviewWindow) {
         if window.label() == "panel" {
@@ -588,7 +704,7 @@ pub mod app {
     pub async fn update_get(app: AppHandle, window: WebviewWindow) {
         let mut go = None;
         change(&app, |l| {
-            if let Some(r) = newer(&l.book.list, HERE).filter(|_| !l.busy() && window.label() == "panel") {
+            if let Some(r) = on_offer(&l.book.list).filter(|_| !l.busy() && window.label() == "panel") {
                 l.rest();
                 (l.phase, l.target, l.done) = ("downloading", Some(r.clone()), 0);
                 go = Some((r, JOB.fetch_add(1, Relaxed) + 1));
@@ -695,6 +811,31 @@ mod tests {
         format!(
             r#"{{"tag_name":"{tag}","html_url":"{PAGE}/tag/{tag}","draft":{draft},"prerelease":true,"published_at":"2026-12-23T15:36:58Z","body":"n","assets":[{{"name":"{file}","size":9,"browser_download_url":"https://github.com/sayanm24/deskloom/releases/download/{tag}/{file}","digest":{digest}}}]}}"#
         )
+    }
+
+    #[test]
+    fn finds_a_repair_of_the_same_version() {
+        let sha = format!("\"sha256:{}\"", "ab".repeat(32));
+        let v = parse(&format!("[{}]", entry("v0.4.1", false, &installer("0.4.1"), &sha).replace("\"body\":\"n\"", "\"body\":\"n\\n<!-- build 57 -->\""))).unwrap();
+        assert_eq!(repaired(&v, "0.4.1", 56).map(|r| r.build), Some(57));
+        for (here, build) in [("0.4.1", 57), ("0.4.1", 60), ("0.4.1", 0), ("0.4.0", 3)] {
+            assert_eq!(repaired(&v, here, build), None, "{here} {build}");
+        }
+        assert_eq!(repaired(&parse(&format!("[{}]", entry("v0.4.1", false, &installer("0.4.1"), &sha))).unwrap(), "0.4.1", 5), None);
+    }
+
+    #[test]
+    fn reads_wallpapers_and_moments() {
+        assert_eq!(moment("1970-01-02T00:00:01Z"), 86_401_000);
+        assert_eq!(moment("2026-12-24T20:37:00Z"), 1_798_144_620_000);
+        assert_eq!(moment("2028-02-29T12:00:00Z"), 1_835_438_400_000);
+        assert_eq!(moment("soon"), 0);
+        let sha = format!("\"sha256:{}\"", "ab".repeat(32));
+        let json = entry("v0.4.1", false, &installer("0.4.1"), &sha).replace("\"assets\":[", &format!(
+            r#""assets":[{{"name":"river.wallpaper.zip","size":5,"browser_download_url":"https://github.com/x","digest":{sha},"updated_at":"2026-12-24T20:37:00Z"}},{{"name":"nosum.wallpaper.zip","size":5,"browser_download_url":"x","digest":null,"updated_at":"2026-12-24T20:37:00Z"}},"#
+        ));
+        let v = parse(&format!("[{json}]")).unwrap();
+        assert_eq!(v[0].packs.iter().map(|p| (p.key.as_str(), p.when)).collect::<Vec<_>>(), [("river", 1_798_144_620_000)]);
     }
 
     /// A tiny web server; the answer for each path is a status line with headers, and a body.
