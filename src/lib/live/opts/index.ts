@@ -1,4 +1,5 @@
 import type { Spec } from "../spec";
+import { specs as incursion } from "./incursion";
 import { specs as blackhole } from "./blackhole";
 import { specs as wormhole } from "./wormhole";
 import { specs as galaxy } from "./galaxy";
@@ -7,4 +8,4 @@ import { specs as saturn } from "./saturn";
 import { specs as jupiter } from "./jupiter";
 import { specs as sun } from "./sun";
 import { specs as pulsar } from "./pulsar";
-export const SPECS: Record<string, Spec[]> = { blackhole, wormhole, galaxy, nebula, saturn, jupiter, sun, pulsar };
+export const SPECS: Record<string, Spec[]> = { incursion, blackhole, wormhole, galaxy, nebula, saturn, jupiter, sun, pulsar };

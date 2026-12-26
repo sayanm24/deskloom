@@ -16,6 +16,11 @@ DeskLoom is by Sayan Mahata. These materials by others are included, changed as 
 
 The black hole's nebula, the wormhole, the galaxy, the star nursery, the Sun and the pulsar are original and made in code.
 
+## Two Earths
+- **Buildings, heights and years:** [NYC Open Data, Building Footprints](https://data.cityofnewyork.us/d/5zhs-2jue), City of New York.
+- **Tower shapes, streets and parks:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, Open Database License (ODbL). The converted city data in public/scenes/incursion is shared under the same licence; tools/bake/city makes it.
+- **Facades, brick, concrete and gravel:** [ambientCG](https://ambientcg.com), CC0.
+
 ## Anime wallpapers
 *Lantern festival*, *Moonlight and petals*, *City at night* and *Walk in the rain* use pictures from [Anime with caption CC-0](https://huggingface.co/datasets/alfredplpl/anime-with-caption-cc0) by alfredplpl, a collection of AI-made pictures released into the public domain (CC0). They were cropped, enlarged, split into layers and animated for DeskLoom.
 

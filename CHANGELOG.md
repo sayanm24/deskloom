@@ -5,6 +5,11 @@ Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold
 
 ## 0.4.3 - 2026-12-26
 
+### New live wallpaper: Two Earths
+- New York as it really stands, with a second New York of another Earth hanging upside down over it and coming closer, very slowly. Real buildings around Times Square at their real heights, sharp shadows, glass that mirrors the towers around it, clouds, fire and lightning in between.
+- Set the time until they meet, the colour of the fire, clouds, the big screens, rocks, lightning and shaking.
+- Already have 0.4.3? Open **Updates**, choose **Download**, and it is in your **Space** section. The version number stays the same. It is the heaviest wallpaper so far, and DeskLoom lowers its size by itself when a PC needs it.
+
 ### New wallpapers without a new version
 - **Update wallpapers** in the Updates tab now also brings videos: MP4 and WebM files, and zips with videos or living pictures, that are published with any version of DeskLoom. You see how much there is to get and how far it is.
 - Videos that arrive this way start without sound. Turn it on with **Sound** under the wallpaper.

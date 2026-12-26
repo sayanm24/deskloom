@@ -285,7 +285,8 @@ const BUILTINS: [(&str, &str); 6] = [
 const REALISTIC: [(&str, &str); 4] =
     [("sea", "Golden sea"), ("cloudsea", "Above the clouds"), ("orbit", "Home planet"), ("peaks", "Mirror lake")];
 /// Drawn by src/lib/live, like the realistic ones.
-const SPACE: [(&str, &str); 8] = [
+const SPACE: [(&str, &str); 9] = [
+    ("incursion", "Two Earths"),
     ("blackhole", "Black hole"),
     ("wormhole", "Wormhole"),
     ("galaxy", "Spiral galaxy"),

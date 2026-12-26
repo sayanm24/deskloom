@@ -37,6 +37,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - In shaders that march through noise use textureLod, not texture (blurry clouds otherwise)
 - Pet keys go only to the pet window, and to the OBS link as random keys unless allowed. Never stored
 ## Status
+- [ ] Two Earths (live/incursion.ts + city.ts + tools/bake/city, not released): real Midtown from open city data, photographed materials, baked daylight, two cities face to face, no planet, no people, very slow. Waiting for Sayan's OK, then Taj Mahal and others. Speed on the RTX 3050 not checked, it is the heaviest scene
 - [x] 0.1 runs on the PC (Windows 11 build 26300)
 - [x] 0.2: 4 realistic + 5 anime wallpapers, 12 pets, 7 new widgets, 16 clocks, mouse-movement settings, choose desktop/lock, Ctrl+V and folder import
 - [x] On GitHub (sayanm24/deskloom) with an automatic installer build

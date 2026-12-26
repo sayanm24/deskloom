@@ -60,7 +60,7 @@ function Fresh() {
   useEffect(() => { const u = listen<typeof p>("wallpapers", setP); return () => { u.then((f) => f()); }; }, []);
   useEffect(() => { invoke<{ waiting: string[] }>("update_wallpapers", { look: true }).then((r) => setWaiting(r.waiting)); }, []);
   const go = async () => {
-    setBusy(true); say("");
+    setBusy(true); say(""); invoke("update_check"); // new live wallpapers come inside a repaired DeskLoom, shown above
     const { got, trouble } = await invoke<{ got: Got[]; trouble: string }>("update_wallpapers", { look: false }), good = got.filter((g) => !g.error), n = good.length; if (n) keep(save, good); setWaiting([]); setBusy(false); setP(null);
     say([n ? `${good.slice(0, 3).map((g) => g.name).join(", ")}${n > 3 ? ` and ${n - 3} more are` : n > 1 ? " are" : " is"} in your library now.` : trouble ? "" : "All your wallpapers are the newest ones.", trouble, ...got.map((g) => g.error)].filter(Boolean).join(" "));
   };
