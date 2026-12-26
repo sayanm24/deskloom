@@ -17,6 +17,13 @@ Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold
 - The gaming headset now sits around the head, away from the face.
 - The laptop's number row is no longer hidden behind the lid.
 
+### More feelings, and a reason for each
+- **Festive songs:** dhak, dhol and puja songs get raised paws, a marigold garland and falling petals. When the **beat drops**, the pet jumps. Love songs and devotional songs have their own mood too, by their title.
+- **A soft opening is no longer called sad.** The pet waits until it is sure.
+- **Sleepy eyes:** from 11 at night every pet gets heavy lids and swimming eyes. The new switch **Bedtime reminders** turns the whole night behaviour on or off.
+- **Every feeling has a clear reason now.** Click its face and it gets shy, save your work and it is proud, hold Backspace and it is shocked, stay away and it misses you. Press a feeling in Extras to read when it happens.
+- Sneezing and feeling hot are gone.
+
 ## 0.4.3 - 2026-12-26
 
 ### New live wallpaper: Two Earths

@@ -1,7 +1,7 @@
 // How a pet looks when it feels something. A feeling is a set of numbers (lids, mouth, tilt, sway), so
 // one feeling flows into the next. Only special eyes such as hearts are swapped, hidden behind a blink.
 export type Mood = "calm" | "happy" | "love" | "tickle" | "shy" | "curious" | "focus" | "excited" | "proud" | "cheer" | "dance" | "rage" | "chill" | "blue" | "chat" | "scold" | "sing" | "eat" | "wow" | "startled" | "cross" | "tired" | "bored" | "sad"
-  | "yawn" | "stretch" | "sleepy" | "sleep" | "dream" | "dizzy" | "sneeze" | "hiccup" | "cold" | "hot" | "fly";
+  | "yawn" | "stretch" | "sleepy" | "sleep" | "dream" | "dizzy" | "hiccup" | "cold" | "fly" | "festive" | "romance" | "devotion" | "hype";
 export const INK = "#2b2140";
 export const two = (f: (s: 1 | -1) => string) => f(-1) + f(1);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, n1 = (n: number) => (Math.round(n * 10) / 10).toString();
@@ -46,10 +46,12 @@ export const LOOKS: Record<Mood, Partial<Pose> & { eyes?: Eyes }> = {
   sleep: { u: 1, k: 1, ...ooh(3.6), bl: 1.05, hr: 6, hy: 12, hx: 3, sq: 0.06, el: -12, er: -12, es: 0.95, br: 0.21, ba: 3.4, sa: 0.3, na: 0.5, tr: 0.2, tw: 2, fl: 1 },
   dream: { u: 1, k: 1, ...smile(9, 4), bl: 1.3, hr: 6, hy: 11, hx: 3, sq: 0.055, el: -10, er: -8, es: 0.96, br: 0.21, ba: 3.4, sa: 0.3, na: 0.9, tr: 0.7, tw: 6, fl: 2 },
   dizzy: { eyes: "spiral", ...wobble, mh: 3, bl: 0.6, sr: 0.62, sa: 6, nr: 0.62, na: 9, hy: 3, el: -8, er: -8, tr: 0.6, tw: 9, fl: 6 },
-  sneeze: { u: 1, k: 1, bo: 1, by: -5, bt: -0.7, ...ooh(5), bl: 1.25, hy: -7, hr: -5, sq: -0.04, el: -6, er: -6, tw: 2 },
   hiccup: { u: 0, sc: 1.06, bo: 0.7, by: -5, bt: -0.4, ...ooh(3), bl: 1.1, el: 3, er: 3, tw: 4 },
   cold: { u: 0.26, l: 0.12, t: -0.5, bo: 0.9, bt: -0.7, by: 0, ...wobble, mw: 13, b1: -5, b2: 4, bl: 1.6, sq: 0.06, hy: 8, el: -15, er: -15, es: 0.9, sh: 1.1, tw: 2, fl: 1 },
-  hot: { u: 0.52, t: -0.2, bo: 0.6, by: -1, bt: -0.6, ...grin(11, 9), to: 1, bl: 1.7, sq: 0.05, hy: 7, hr: 3, el: -14, er: -14, es: 0.95, br: 1.5, ba: 3.2, tw: 3, fr: 1.4, fl: 10 },
+  festive: { u: 0.5, l: 1, k: -1, ...grin(14, 9), bl: 1.3, hy: -3, sr: 1, sa: 3.5, jr: 2, ja: 7, nr: 1, na: 2, tr: 2.2, tw: 19, el: 6, er: 6, fr: 2.4, fl: 18 },
+  romance: { u: 0.52, l: 0.3, t: -0.35, bo: 0.6, by: -3, bt: -0.5, ...smile(10, 5), bl: 1.6, hr: -5, hy: 2, el: -5, er: -5, br: 0.28, ba: 2, tr: 0.6, tw: 11, fr: 0.7, fl: 6 },
+  devotion: { u: 1, k: 1, bo: 0.6, by: -3, bt: -0.35, ...smile(9, 4), bl: 1.1, hy: 4, sq: 0.01, el: -5, er: -5, br: 0.2, ba: 2.4, tr: 0.3, tw: 5, fr: 0.4, fl: 4 },
+  hype: { eyes: "star", ...grin(15, 15), bl: 1.2, hy: -4, jr: 2, ja: 15, sr: 1, sa: 3, tr: 2.8, tw: 20, el: 9, er: 9, es: 1.05, fr: 3.6, fl: 20 },
   fly: { u: 0, sc: 1.12, bo: 0.6, by: -6, ...grin(15, 18), bl: 1.2, hy: -7, sq: -0.08, el: -10, er: -10, es: 1.1, sr: 1.4, sa: 5, tr: 2.4, tw: 16, fr: 5, fl: 26 },
 };
 export const look = (m: Mood): Pose => ({ ...CALM, ...LOOKS[m] });
@@ -78,9 +80,9 @@ export function faceArt(id: string, F: Face) {
   const eye = two((s) => {
     const L = lids(F, P, s, 0), c = `${id}e${s > 0 ? 1 : 0}`;
     return `<g class="eye" transform="translate(${s * x} ${y})"><clipPath id="${c}"><ellipse rx="${(R ?? r) + 0.5}" ry="${(R ?? q) + 0.5}"/></clipPath><g class="ball" clip-path="url(#${c})"><ellipse class="white" rx="${R ?? r}" ry="${R ?? q}" fill="#fff" opacity="${R ? 1 : 0}"/>
-<g class="iris"><ellipse rx="${r}" ry="${q}" fill="url(#${id}iris)"/><ellipse cy="${q * 0.44}" rx="${r * 0.7}" ry="${q * 0.46}" fill="url(#${id}glow)"/><path d="M${-r * 0.5} ${q * 0.56}Q0 ${q * 0.98} ${r * 0.5} ${q * 0.56}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.800" stroke-linecap="round"/><ellipse cx="${-r * 0.3}" cy="${-q * 0.38}" rx="${r * 0.38}" ry="${r * 0.42}" fill="#fff"/><circle cx="${r * 0.42}" cy="${q * 0.24}" r="${r * 0.2}" fill="#fff"/><circle cx="${r * 0.34}" cy="${-q * 0.5}" r="${r * 0.13}" fill="#fff" opacity=".85"/></g>
+<g class="iris"><ellipse rx="${r}" ry="${q}" fill="url(#${id}iris)"/><ellipse cy="${q * 0.44}" rx="${r * 0.7}" ry="${q * 0.46}" fill="url(#${id}glow)"/><path d="M${-r * 0.5} ${q * 0.56}Q0 ${q * 0.98} ${r * 0.5} ${q * 0.56}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.800" stroke-linecap="round"/><ellipse cx="${-r * 0.3}" cy="${-q * 0.38}" rx="${r * 0.38}" ry="${r * 0.42}" fill="#fff"/><circle cx="${r * 0.42}" cy="${q * 0.24}" r="${r * 0.2}" fill="#fff"/><circle cx="${r * 0.34}" cy="${-q * 0.5}" r="${r * 0.13}" fill="#fff" opacity=".85"/><g class="woozy" opacity="0"><path d="${SPIRAL_D}" transform="scale(${r * 0.74})" fill="none" stroke="#fff" stroke-width=".2" stroke-linecap="round"/></g></g>
 <path class="wet" d="M${-r * 1.2} ${q * 0.3}Q${-r * 0.4} ${q * 0.62} 0 ${q * 0.42}T${r * 1.2} ${q * 0.3}V${q * 1.2}H${-r * 1.2}Z" fill="#bfe6ff" opacity="0"/><path class="top" d="${L.top}" fill="${F.lid}"/><path class="low" d="${L.low}" fill="${F.lid}"/></g>
-<ellipse class="rim" rx="${r}" ry="${q}" fill="none" stroke="${INK}" stroke-width="2.600" opacity="0"/><path class="lash" d="${L.line}" ${line} stroke-width="3.300"/>
+<path class="bag" d="M${-(R ?? r) * 0.62} ${(R ?? q) + 4.5}Q0 ${(R ?? q) + 10} ${(R ?? r) * 0.62} ${(R ?? q) + 4.5}" fill="none" stroke="#6b5a96" stroke-width="3" stroke-linecap="round" opacity="0"/><ellipse class="rim" rx="${r}" ry="${q}" fill="none" stroke="${INK}" stroke-width="2.600" opacity="0"/><path class="lash" d="${L.line}" ${line} stroke-width="3.300"/>
 <g class="ex ex-heart" display="none"><path d="${HEART_D}" transform="scale(${r * 1.12})" fill="#ff4a72" stroke="#c3264d" stroke-width=".13" stroke-linejoin="round"/><ellipse cx="${-r * 0.46}" cy="${-r * 0.32}" rx="${r * 0.24}" ry="${r * 0.17}" transform="rotate(-32 ${-r * 0.46} ${-r * 0.32})" fill="#fff" opacity=".95"/></g>
 <g class="ex ex-star" display="none"><ellipse rx="${r}" ry="${q}" fill="url(#${id}iris)"/><path d="${STAR_D}" transform="scale(${r * 0.86})" fill="#ffe27a"/><circle cx="${r * 0.46}" cy="${q * 0.52}" r="${r * 0.16}" fill="#fff"/><circle cx="${-r * 0.5}" cy="${-q * 0.52}" r="${r * 0.13}" fill="#fff"/></g>
 <g class="ex ex-spiral" display="none"><circle r="${r * 1.1}" fill="#fff" stroke="${INK}" stroke-width="2.400"/><g class="spin"><path d="${SPIRAL_D}" transform="scale(${r * 0.98})" fill="none" stroke="${INK}" stroke-width=".19" stroke-linecap="round" stroke-linejoin="round"/></g></g>
@@ -103,15 +105,15 @@ const show = (e: Element | null | undefined, on: boolean) => put(e, "display", o
 export class FaceRig {
   private q = (s: string) => [...this.root.querySelectorAll(s)]; private eye; private brow; private one;
   constructor(private root: Element, private F: Face) {
-    this.eye = this.q(".eye").map((e) => ({ e, ex: [...e.querySelectorAll(".ex")], p: Object.fromEntries(["ball", "white", "iris", "wet", "top", "low", "rim", "lash"].map((c) => [c, e.querySelector("." + c)])) as Record<string, Element | null> }));
+    this.eye = this.q(".eye").map((e) => ({ e, ex: [...e.querySelectorAll(".ex")], p: Object.fromEntries(["ball", "white", "iris", "wet", "top", "low", "rim", "lash", "woozy", "bag"].map((c) => [c, e.querySelector("." + c)])) as Record<string, Element | null> }));
     this.brow = this.q(".brow"); this.one = Object.fromEntries(["blush", "lick", "mc", "gape", "tongue", "teeth", "lips", "jaw", "crease"].map((c) => [c, root.querySelector("." + c)])) as Record<string, Element | null>;
   }
-  /** shut: 0 to 1, a blink on top of the feeling. */
-  draw(P: Pose, eyes: Eyes, shut: number, lx: number, ly: number) {
+  /** shut: 0 to 1, a blink on top of the feeling. woozy: 0 to 1, too tired to see straight. */
+  draw(P: Pose, eyes: Eyes, shut: number, lx: number, ly: number, woozy = 0) {
     const F = this.F, o = this.one;
     this.eye.forEach(({ e, ex, p }, i) => {
       const s = i ? 1 : -1, g = lids(F, P, s, shut), sc = P.sc, sp = !!eyes, z = 1 - shut * 0.9; put(e, "transform", `translate(${n1(s * F.x + (F.R ? 0 : lx))} ${n1(F.y + (F.R ? 0 : ly))})scale(${sc.toFixed(3)} ${(sp ? sc * z : sc).toFixed(3)})`);
-      show(p.ball, !sp && !g.shut); show(p.lash, !sp); for (const x of ex) show(x, sp && x.classList.contains("ex-" + eyes)); if (sp) return;
+      show(p.ball, !sp && !g.shut); show(p.lash, !sp); put(p.bag, "opacity", sp ? 0 : (woozy * 0.55).toFixed(2)); if (woozy > 0.02) put(p.woozy, "transform", `rotate(${((performance.now() * 0.11 * s) % 360).toFixed(0)})`); put(p.woozy, "opacity", (woozy * 0.95).toFixed(2)); for (const x of ex) show(x, sp && x.classList.contains("ex-" + eyes)); if (sp) return;
       put(p.lash, "d", g.line); put(p.lash, "stroke-width", n1(3.3 + (g.shut ? 1 : 0))); put(p.rim, "opacity", F.R || g.shut ? 0 : P.w.toFixed(2)); if (g.shut) return;
       put(p.top, "d", g.top); put(p.low, "d", g.low); put(p.wet, "opacity", (P.wet * 0.7).toFixed(2)); if (!F.R) put(p.white, "opacity", P.w.toFixed(2)); put(p.iris, "transform", `translate(${F.R ? n1(lx * 1.5) + " " + n1(ly * 1.5) : "0 0"})scale(${P.p.toFixed(2)})`);
     });

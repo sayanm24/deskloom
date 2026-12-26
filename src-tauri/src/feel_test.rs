@@ -148,3 +148,63 @@ fn titles_help() {
     assert!(hint("Tera Dard - sad version").1 > 0.0);
     assert_eq!(hint("Umbrage"), (0.0, 0.0));
 }
+/// A dhak: three quick strokes in every beat, over a minor folk tune. It starts with the tune alone.
+fn dhak(secs: f32, soft: f32) -> Vec<f32> {
+    let mut o = vec![0f32; (secs * R) as usize];
+    let mut r = Rng(9);
+    let b = 60.0 / 112.0;
+    let mut n = 0;
+    while (n as f32) * b < secs {
+        let t = n as f32 * b;
+        pluck(&mut o, t, 69.0 + [0.0, 3.0, 7.0, 3.0, 5.0, 3.0, 2.0, 0.0][n % 8], b, 0.16, 4);
+        if t >= soft {
+            drum(&mut o, &mut r, t, 0, 0.8);
+            for k in 0..3 {
+                drum(&mut o, &mut r, t + k as f32 * b / 3.0, 1, [0.6, 0.35, 0.45][k]);
+            }
+        }
+        n += 1;
+    }
+    o
+}
+#[test]
+fn a_festival_is_not_sad() {
+    let (h, t, a) = hear(&dhak(24.0, 0.0), 0.4);
+    println!("dhak {h:?} {t:?} {a:.2}");
+    assert_eq!(h.feel, Feel::Festive);
+    // While the soft opening plays it must never look sad, with or without a title.
+    for k in [None, kind("Gouri Elo | someone")] {
+        let mut e = Ear::new(R);
+        e.kind = k;
+        for c in dhak(24.0, 10.0).chunks(1600) {
+            e.feed(c);
+            if let Some(h) = e.now() {
+                assert_ne!(h.feel, Feel::Blue);
+                assert!(k.is_none() || matches!(h.feel, Feel::Festive | Feel::Hype | Feel::Dance), "{h:?}");
+            }
+        }
+    }
+    let (h, t, _) = hear(&song("pop", 120.0, AM, 20.0), 0.4);
+    println!("pop {t:?}");
+    assert_eq!(h.feel, Feel::Dance);
+}
+#[test]
+fn hears_the_drop() {
+    let (mut s, soft) = (song("pop", 126.0, C, 12.0), song("soft", 126.0, C, 6.0));
+    s.extend(soft);
+    s.extend(song("pop", 126.0, C, 12.0));
+    let mut e = Ear::new(R);
+    let mut at = vec![];
+    for (i, c) in s.chunks(1600).enumerate() {
+        e.feed(c);
+        if e.now().is_some_and(|h| h.feel == Feel::Hype) {
+            at.push(i as f32 / 30.0);
+        }
+    }
+    println!("hype {:?} to {:?}", at.first(), at.last());
+    assert!((17.9..20.0).contains(at.first().unwrap()) && *at.last().unwrap() < 28.5);
+}
+#[test]
+fn titles_tell_the_kind() {
+    assert_eq!((kind("Durga Aarti"), kind("Tum Se Pyaar"), kind("Dard-e-Ishq"), kind("Love Phonk"), kind("Hello | Gauri")), (Some(Feel::Devotion), Some(Feel::Romance), None, None, None));
+}

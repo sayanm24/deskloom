@@ -115,6 +115,8 @@ pub struct Extras {
     /// Dances when music plays.
     pub pet_music: bool,
     pub pet_hair: bool,
+    /// Late at night it gets sleepy and sends you to bed.
+    pub pet_bedtime: bool,
     /// Random part of the streaming address.
     pub pet_token: String,
 }
@@ -165,6 +167,7 @@ impl Default for Extras {
             pet_talk: true,
             pet_music: true,
             pet_hair: false,
+            pet_bedtime: true,
             pet_token: String::new(),
         }
     }

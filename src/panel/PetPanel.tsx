@@ -15,12 +15,14 @@ export function Pet() {
   }, []);
   const [link, setLink] = useState(""), [bg, setBg] = useState(""), key = e.petDesk !== "none", lap = e.petDesk === "laptop";
   useEffect(() => { if (e.petStream) invoke<string>("stream_link").then(setLink).catch(() => setLink("")); }, [e.petStream]);
+  const [tried, setTried] = useState(-1);
   const text = (label: string, k: "petName" | "petLeft" | "petRight" | "petTired" | "petWoken", hint: string, max = 16) => <label className="field"><span>{label}</span><input value={e[k]} maxLength={max} placeholder={hint} onChange={(x) => set({ [k]: x.target.value })} /></label>;
   return <>
     <Group title="Desk pet">
       <Switch label="Show the pet on my desktop" note="Drag it anywhere. Scroll over it to resize it." on={e.pet} set={(pet) => set({ pet })} />
       <div ref={box} className="petbox" />
-      {e.petFeelings && <div className="tries" role="group" aria-label="Try a feeling">{TRY.map(([m, n]) => <button key={m} onClick={() => v.current?.mind.show(m)}>{n}</button>)}</div>}
+      {e.petFeelings && <div className="tries" role="group" aria-label="Try a feeling">{TRY.map(([m, n, when], i) => <button key={m} title={when} onClick={() => { setTried(i); v.current?.mind.show(m); }}>{n}</button>)}</div>}
+      {e.petFeelings && <p className="hint">{tried < 0 ? "Press a feeling to see it, and when it happens by itself." : `${TRY[tried][1]}: ${TRY[tried][2]}`}</p>}
       <div className="pets">{PETS.map((p) => <button key={p.id} aria-pressed={p.id === e.petKind} onClick={() => set({ petKind: p.id, petColor: "" })}><span dangerouslySetInnerHTML={{ __html: petFace(p.id, p.id === e.petKind ? e.petColor : "") }} /><small>{p.what}</small></button>)}</div>
       <Swatches label="Colour" v={e.petColor || info.color} set={(petColor) => set({ petColor })} of={PET_COLORS} />
       <Pick label="Size" v={(SIZES.find(([, s]) => Math.abs(s - e.petSize) < 0.01)?.[0] ?? "") as string} set={(n) => set({ petSize: SIZES.find(([k]) => k === n)![1] })} of={SIZES.map(([n]) => [n, n] as const)} />
@@ -37,11 +39,12 @@ export function Pet() {
       {(e.petMouse || lap) && <>{text("Left click says", "petLeft", "Nothing")}{text("Right click says", "petRight", "Nothing")}</>}
     </Group>
     <Group title="Feelings">
-      <Switch label="Let the pet react" note="Stroke its head, tickle its tummy, circle it with the pointer. Type too long and it wants a break. Wake it with typing and it gets cross. It counts words but never reads them." on={e.petFeelings} set={(petFeelings) => set({ petFeelings })} />
+      <Switch label="Let the pet react" note="Stroke its head, tickle its tummy, circle it with the pointer. Type too long and it wants a break. Wake it with typing and it gets cross. It counts words but never reads them, and only knows save, search and delete by their keys." on={e.petFeelings} set={(petFeelings) => set({ petFeelings })} />
       {e.petFeelings && <><Slide label="How lively" v={e.petLively} set={(petLively) => set({ petLively })} />
         <Switch label="Let it talk" on={e.petTalk} set={(petTalk) => set({ petTalk })} />
-        <Switch label="Give your pet a heart" note="It feels your music: headbangs to rage, dances to pop, nods to calm songs, goes soft with sad ones, and sings along. When you talk on the microphone, it talks too. DeskLoom never opens your microphone, it only sees how loud it is while another app uses it. Nothing is recorded." on={e.petMusic} set={(petMusic) => set({ petMusic })} />
+        <Switch label="Give your pet a heart" note="It feels your music: headbangs to rage, dances to pop, celebrates with dhak and dhol, jumps when the beat drops, nods to calm songs, goes soft with sad ones, and sings along. When you talk on the microphone, it talks too. DeskLoom never opens your microphone, it only sees how loud it is while another app uses it. Nothing is recorded." on={e.petMusic} set={(petMusic) => set({ petMusic })} />
         {e.petMusic && <Switch label="Long hair for rage music" on={e.petHair} set={(petHair) => set({ petHair })} />}
+        <Switch label="Bedtime reminders" note="By this PC's clock: heavy, swimming eyes from 11 at night, a reminder after 12, asleep from 1, and a scolding from 2 till 5." on={e.petBedtime} set={(petBedtime) => set({ petBedtime })} />
         <Slide label="Patience" v={e.petPatience} min={20} max={400} step={10} set={(petPatience) => set({ petPatience })} show={`${e.petPatience} words`} />
         {e.petTalk && <>{text("When it needs a break", "petTired", "Stop writing! I need some rest.", 60)}{text("When you wake it", "petWoken", "Hey! I was sleeping!", 60)}</>}</>}
       <Slide label="Falls asleep after" v={e.petNap} min={20} max={900} step={10} set={(petNap) => set({ petNap })} show={e.petNap < 120 ? `${e.petNap} s` : `${Math.round(e.petNap / 60)} min`} />

@@ -5,7 +5,7 @@ import { Mind } from "./petmind";
 import { Mane, maneArt } from "./petmane"; import type { Tune } from "./petmind";
 export { TRY } from "./petmind"; export type { Mood } from "./petface";
 
-export interface PetCfg { kind: string; color: string; name: string; showName: boolean; desk: Desk; mouse: boolean; left: string; right: string; face: boolean; accent: string; feelings: boolean; patience: number; tired: string; woken: string; nap: number; lively: number; talk: boolean; hair?: boolean }
+export interface PetCfg { kind: string; color: string; name: string; showName: boolean; desk: Desk; mouse: boolean; left: string; right: string; face: boolean; accent: string; feelings: boolean; patience: number; tired: string; woken: string; nap: number; lively: number; talk: boolean; hair?: boolean; bedtime?: boolean }
 export const PETS: { id: string; name: string; what: string; color: string }[] = [
   { id: "owl", name: "Mochi", what: "Owl", color: "#ff9f6b" }, { id: "cat", name: "Miso", what: "Cat", color: "#f6b56c" }, { id: "shiba", name: "Toffee", what: "Shiba", color: "#eba05a" },
   { id: "bunny", name: "Daifuku", what: "Bunny", color: "#f7e6ea" }, { id: "panda", name: "Bao", what: "Panda", color: "#fbf8f4" }, { id: "fox", name: "Maple", what: "Fox", color: "#f38544" },
@@ -148,7 +148,8 @@ const sg = (n: string, s: string) => `<g class="sg ${n}">${s}</g>`, dash = (d: s
 function signs(a: Art, desk: Desk, accent: string): string[] {
   const F = a.face, R = (F.R ?? F.r) * 1.34, bare = desk !== "gaming";
   const vein = "M52 40q8 6 4 14M72 40q-8 6 -4 14M50 62q7 -8 14 -3M75 62q-7 -8 -13 -3";
-  return [a.neck ? "" : sg("scarf", `<path d="M-55 156Q0 190 55 156L54 174Q0 204 -54 174Z" fill="#5f9df0" stroke="#2c5a9c" stroke-width="2" stroke-linejoin="round"/><path d="M20 185l24 -7 5 34 -22 4Z" fill="#5f9df0" stroke="#2c5a9c" stroke-width="2" stroke-linejoin="round"/><path d="M24 204l22 -4M-38 173l3 12M-18 181l2 12M4 183v12" stroke="#fff" stroke-width="3.400" stroke-linecap="round" opacity=".9"/>`),
+  const string = Array.from({ length: 15 }, (_, i) => { const u = i / 14, x = -58 + 116 * u, y = 158 + 46 * Math.sin(Math.PI * u); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})rotate(${i * 37})"><circle r="${i === 7 ? 9.5 : 7.4}" fill="${i % 2 ? "#ffb52e" : "#f27a1a"}" stroke="#a8480f" stroke-width="1.400"/><path d="M-4 0H4M0 -4V4M-3 -3L3 3M-3 3L3 -3" stroke="${i % 2 ? "#f08a1c" : "#ffc24d"}" stroke-width="1.500" stroke-linecap="round"/></g>`; }).join("");
+  return [sg("garland", string), a.neck ? "" : sg("scarf", `<path d="M-55 156Q0 190 55 156L54 174Q0 204 -54 174Z" fill="#5f9df0" stroke="#2c5a9c" stroke-width="2" stroke-linejoin="round"/><path d="M20 185l24 -7 5 34 -22 4Z" fill="#5f9df0" stroke="#2c5a9c" stroke-width="2" stroke-linejoin="round"/><path d="M24 204l22 -4M-38 173l3 12M-18 181l2 12M4 183v12" stroke="#fff" stroke-width="3.400" stroke-linecap="round" opacity=".9"/>`),
     a.glasses ? "" : sg("band", `<path d="M-100 92Q0 48 100 92V75Q0 31 -100 75Z" fill="#f25268" stroke="#9c2438" stroke-width="2"/><path d="M-100 84Q0 40 100 84" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/><circle cy="62" r="7.500" fill="#fff"/><circle cy="62" r="4" fill="#f25268"/>`),
     (a.glasses ? sg("specs", `<path d="M${-F.x + R - 1} ${F.y - 2}Q0 ${F.y - 9} ${F.x - R + 1} ${F.y - 2}" fill="none" stroke="#33294d" stroke-width="5.400"/><path d="M${-F.x + R - 1} ${F.y - 2}Q0 ${F.y - 9} ${F.x - R + 1} ${F.y - 2}" fill="none" stroke="${accent}" stroke-width="2.600"/>${two((s) => `<circle cx="${s * F.x}" cy="${F.y}" r="${R}" fill="#eaf6ff" fill-opacity=".14" stroke="#33294d" stroke-width="5.400"/><circle cx="${s * F.x}" cy="${F.y}" r="${R}" fill="none" stroke="${accent}" stroke-width="2.600"/><path d="M${s * F.x - R * 0.62} ${F.y - R * 0.42}L${s * F.x - R * 0.3} ${F.y - R * 0.74}" stroke="#fff" stroke-width="3.400" stroke-linecap="round" opacity=".9"/>`)}`) : sg("band knot", `<path d="M82 72Q104 60 112 72Q104 80 84 80ZM82 80Q104 86 104 100Q92 100 80 84Z" fill="#f25268" stroke="#9c2438" stroke-width="2" stroke-linejoin="round"/><circle cx="83" cy="78" r="5.500" fill="#ff7486" stroke="#9c2438" stroke-width="2"/>`))
     + (bare ? sg("cap", `<path d="M-48 56C-44 18 -10 -6 24 -6C56 -6 80 14 88 44Q80 50 74 47C66 30 54 26 48 40L50 58Q0 30 -48 56Z" fill="#7d8ff5" stroke="#3b478f" stroke-width="2.400" stroke-linejoin="round"/>${[[-20, 24, 5], [10, 12, 4], [36, 12, 5], [62, 22, 3.6], [22, 30, 3.6]].map(([x, y, r]) => `<path d="${star(r)}" transform="translate(${x} ${y})" fill="#ffe9a0"/>`).join("")}<path d="M-50 58Q0 30 52 58" fill="none" stroke="#3b478f" stroke-width="17" stroke-linecap="round"/><path d="M-50 58Q0 30 52 58" fill="none" stroke="#fffaf2" stroke-width="13" stroke-linecap="round"/><circle cx="82" cy="52" r="10" fill="#fffaf2" stroke="#3b478f" stroke-width="2.200"/>`)
@@ -184,8 +185,9 @@ const LIVE: Partial<Record<Mood, (t: number) => Partial<Pose> & { eyes?: Eyes }>
   shy: (t) => { const peek = t % 2.2 > 1.5; return peek ? { lx: 0, ly: 0, u: 0.42 } : {}; }, bored: (t) => ({ lx: 7 * Math.tanh(3 * wave(t * 0.22)), hr: 9 + 5 * Math.tanh(3 * wave(t * 0.22)), ...(t % 3 < 2.6 ? { mw: 4, mc: 0, mn: 0, b1: 0, b2: 0, mh: 3 } : {}) }),
   yawn: (t) => { const k = ramp(0.1, 0.9, t) * (1 - ramp(2.3, 2.9, t)); return { mh: 2 + 27 * k, mw: 5 + 7 * k, mn: -2 - 9 * k, b1: -8 * k, hy: 4 - 13 * k, sq: 0.03 - 0.09 * k }; },
   stretch: (t) => ({ sq: -0.09 * ramp(0, 0.5, t) * (1 - ramp(2.1, 2.7, t)), ...(t > 2.1 ? { eyes: "" as Eyes, u: 0.2, l: 0 } : {}) }),
-  sneeze: (t) => t < 1.15 ? { hy: -4 - 9 * ramp(0, 1, t), mh: 5 + 7 * ramp(0.2, 1, t), hr: -5 - 4 * ramp(0, 1, t) } : t < 1.6 ? { eyes: "squeeze", ...{ mw: 13, mc: 0, mn: -4, b1: -4, b2: 0, mh: 17, hy: 17, hr: 6, sq: 0.09, er: -20, el: -20 } } : { u: 0.4, d: -0.2, hy: 2, hr: 3, sq: 0.01, mh: 0, mw: 8, mn: 1, mc: 0, b1: 5, b2: 5 },
   hiccup: (t) => (t % 1.3 < 0.2 ? { mh: 11, mw: 6, mn: -5, b1: -5, hy: -9, sq: -0.05, sc: 1.16, el: 12, er: 12 } : {}), sleepy: (t) => { const k = ramp(0, 2.8, t % 3.6), up = t % 3.6 > 3; return up ? { u: 0.3, hy: 1, hr: 0 } : { u: 0.5 + 0.48 * k, hy: 3 + 13 * k, hr: 2 + 9 * k }; },
+  // The drop: one wide-eyed moment, then it goes off.
+  hype: (t) => (t < 0.7 ? { eyes: "" as Eyes, u: 0, sc: 1.24, ...{ mw: 8, mc: 0, mn: -7, b1: -6, b2: 0, mh: 17 }, ja: 0, hy: -10, sq: -0.06 } : { sc: 1 + 0.08 * wave(t * 2) }), romance: (t) => (t % 7 > 5.6 ? { u: 1, k: 1 } : {}),
   proud: (t) => (t > 3.3 ? { u: 0.06, l: 0, d: 1 } : {}), cross: (t) => ({ hx: 1.4 * wave(t * 1.4) }), tired: (t) => ({ u: 0.46 + 0.16 * Math.max(0, wave(t * 0.23)) }), dizzy: (t) => ({ hx: 9 * Math.cos(t * 3.9), le: 3 * wave(t * 0.62 + 0.2) }),
 };
 /** Where the paws go: s is -1 for our left, t seconds. Nothing means the desk. */
@@ -193,9 +195,10 @@ const HANDS: Partial<Record<Mood, (s: number, t: number, m: number) => [number, 
   love: (s, t) => [s * 58, 146 + 2 * wave(t * 1.4)], shy: (s, t) => [s * (t % 2.2 > 1.5 ? 46 : 31), 152], tickle: (s, t) => [s * (22 + 4 * wave(t * 3.6)), 184 + 3 * wave(t * 3.6 + s * 0.2)], excited: (s, t) => [s * (92 + 5 * wave(t * 2.2)), 84 + 16 * wave(t * 2.2 + (s + 1) / 4)], cheer: (s, t) => [s * (96 + 8 * wave(t * 1.8)), 74 + 6 * wave(t * 3.6)],
   // Music counts in beats: one paw throws the horns, the other pumps along.
   rage: (s, t) => { const k = 0.5 + 0.5 * Math.cos(t * 6.2832); return s > 0 ? [98 + 3 * wave(t * 0.5), 66 + 24 * k] : [-94, 104 + 26 * k]; }, blue: (s) => (s > 0 ? [62, 158] : null), scold: (s, t) => (s > 0 ? [88 + 9 * wave(t * 2.2), 104 + 3 * wave(t * 4.4)] : [-62, 196]), chat: (s, t) => { const k = Math.max(0, wave(t * 0.62) + 0.35 * wave(t * 1.45)); return s > 0 ? [66 + 20 * k, 192 - 42 * k] : null; },
+  festive: (s, t) => [s * (112 + 6 * wave(t / 2 + (s + 1) / 4)), 92 - 30 * wave(t + (s + 1) / 4)], romance: (s, t) => [s * 17, 170 + 2 * wave(t * 0.5)], devotion: (s, t) => [s * 9, 172 + 1.5 * wave(t * 0.25)], hype: (s, t) => { const k = Math.abs(Math.sin(t * Math.PI)); return [s * (92 + 6 * k), 98 - 44 * k]; },
   proud: (s) => [s * 62, 196], dance: (s, t) => [s * (108 + 5 * wave(t)), 132 - 34 * wave(t + (s + 1) / 4)], sing: (s, t) => s > 0 ? [92 + 4 * wave(t * 0.5), 128 + 10 * wave(t * 0.5)] : [-14, 184], eat: (s, _, m) => [s * 28, m + 27], wow: (s) => [s * 46, 158], startled: (s) => [s * 84, 124],
   cross: (s, t) => [s * 46, 200 - 18 * Math.max(0, wave(t * 1.5 + (s + 1) / 4))], bored: (s) => (s > 0 ? [58, 156] : null), yawn: (s, _, m) => (s > 0 ? [27, m + 17] : null), stretch: (s, t) => [s * (92 + 3 * wave(t * 0.8)), 40 + 90 * (1 - ramp(0, 0.6, t)) + 90 * ramp(2.1, 2.7, t)],
-  dizzy: (s, t) => [s * (80 + 5 * wave(t * 0.62)), 150 + 9 * wave(t * 0.62 + s * 0.2)], sneeze: (s, t, m) => (t < 1.1 ? [s * 34, m + 32] : [s * 26, m + 34]), hiccup: (s, _, m) => (s > 0 ? [18, m + 26] : null), cold: (s, t) => [s * 13 + 1.5 * wave(t * 5), 182], hot: (s, t) => (s > 0 ? [97 + 8 * wave(t * 2.4), 116] : null), fly: (s, t) => [s * (100 + 4 * wave(t * 2)), 88 + 6 * wave(t * 2.6)],
+  dizzy: (s, t) => [s * (80 + 5 * wave(t * 0.62)), 150 + 9 * wave(t * 0.62 + s * 0.2)], hiccup: (s, _, m) => (s > 0 ? [18, m + 26] : null), cold: (s, t) => [s * 13 + 1.5 * wave(t * 5), 182], fly: (s, t) => [s * (100 + 4 * wave(t * 2)), 88 + 6 * wave(t * 2.6)],
 };
 /** Small things a calm pet does by itself: seconds, extra pose, paws, and an effect at the start. */
 interface Habit { s: number; pose: (t: number) => Partial<Pose>; paws?: (s: number, t: number, m: number) => [number, number] | null; fx?: (v: PetView) => void }
@@ -219,13 +222,17 @@ const grinny = { mw: 11, mh: 8, mc: 3, mn: 1, b1: 3.5, b2: 1 };
 const STREAM: Partial<Record<Mood, [number, (v: PetView, n: number) => void]>> = {
   love: [230, (v) => v.heart()], tickle: [380, (v, n) => v.word(n % 2 ? "ha" : "hi", n % 2 ? rnd(62, 92) : rnd(-92, -62), rnd(40, 90))], shy: [900, (v, n) => v.steam(n % 2 ? 66 : -66, 40)], excited: [150, (v) => v.confetti(2)], cheer: [260, (v) => v.confetti(3)], proud: [380, (v) => v.twinkle(rnd(-98, 98), rnd(26, 150))],
   rage: [340, (v, n) => (n % 3 ? v.note(n) : v.bolt(n % 2 ? 1 : -1))], chill: [1100, (v, n) => v.note(n)], blue: [1700, (v, n) => (n % 3 === 2 ? v.heart(0.7, "#7f9be8") : v.note(n, n % 2 ? 1 : -1, "#7f9be8"))], chat: [620, (v, n) => { if (v.talking) v.sound(n); }],
+  festive: [210, (v, n) => (n % 5 ? v.petal() : v.note(n, n % 2 ? 1 : -1, "#f08a1c"))], romance: [900, (v, n) => (n % 3 ? v.heart(0.75) : v.note(n, n % 2 ? 1 : -1, "#ff7fa0"))], devotion: [760, (v) => v.twinkle(rnd(-104, 104), rnd(16, 120), 0.8)], hype: [170, (v, n) => (n % 4 ? v.confetti(2) : v.bolt(n % 8 ? 1 : -1))],
   dance: [520, (v, n) => v.note(n)], sing: [430, (v, n) => v.note(n, 1)], eat: [300, (v) => v.crumb()], cross: [560, (v, n) => v.steam(n % 2 ? 84 : -84, 42)], tired: [2300, (v) => v.steam(24, 146, 0.8)], sad: [900, (v, n) => v.tear(n)], sleepy: [2000, (v) => v.zed(0.8)], sleep: [1000, (v, n) => v.zed(0.7 + (n % 3) * 0.24)], dream: [2600, (v) => v.heart(0.7)],
-  cold: [260, (v) => v.flake()], hot: [620, (v, n) => v.steam([-50, 0, 50][n % 3], 34)], focus: [1500, (v) => v.twinkle(rnd(-70, 70), rnd(30, 60), 0.7)], stretch: [500, (v, n) => v.twinkle(n % 2 ? 98 : -98, rnd(20, 50), 0.8)], hiccup: [1300, (v) => v.word("hic!", 58, 84)], fly: [90, (v) => v.speed()], yawn: [1100, (v, n) => { if (n) v.tear(1); }],
+  cold: [260, (v) => v.flake()], focus: [1500, (v) => v.twinkle(rnd(-70, 70), rnd(30, 60), 0.7)], stretch: [500, (v, n) => v.twinkle(n % 2 ? 98 : -98, rnd(20, 50), 0.8)], hiccup: [1300, (v) => v.word("hic!", 58, 84)], fly: [90, (v) => v.speed()], yawn: [1100, (v, n) => { if (n) v.tear(1); }],
 };
-const SIGNS: Partial<Record<Mood, string>> = { cross: "vein", tired: "sweat", hot: "sweat", bored: "gum", sleep: "snot cap", dream: "cap think", sleepy: "cap", focus: "band specs", cheer: "party", excited: "party", cold: "scarf", sad: "rain", dizzy: "orbit", rage: "mane", scold: "vein cap" };
+const SIGNS: Partial<Record<Mood, string>> = { cross: "vein", tired: "sweat", bored: "gum", sleep: "snot cap", dream: "cap think", sleepy: "cap", festive: "garland", focus: "band specs", cheer: "party", excited: "party", cold: "scarf", sad: "rain", dizzy: "orbit", rage: "mane", scold: "vein cap" };
 
 /** The feelings that move to the beat: their own tempo without a song, and above which they take every second beat. */
-const MUSIC: Partial<Record<Mood, { bpm: number; max: number }>> = { rage: { bpm: 150, max: 999 }, dance: { bpm: 120, max: 999 }, sing: { bpm: 104, max: 999 }, chill: { bpm: 84, max: 108 }, blue: { bpm: 68, max: 100 } };
+const MUSIC: Partial<Record<Mood, { bpm: number; max: number }>> = { rage: { bpm: 150, max: 999 }, dance: { bpm: 120, max: 999 }, sing: { bpm: 104, max: 999 }, chill: { bpm: 84, max: 108 }, blue: { bpm: 68, max: 100 }, festive: { bpm: 112, max: 150 }, romance: { bpm: 76, max: 104 }, devotion: { bpm: 66, max: 92 }, hype: { bpm: 128, max: 999 } };
+
+/** Feelings you can have with heavy eyes. */
+const WOOZY = new Set<Mood>(["calm", "focus", "chat", "tired", "bored", "curious", "chill", "sad", "sleepy"]);
 
 export class PetView {
   private sig = ""; private cfg!: PetCfg; private art!: Art; private id = "p" + count++; private box: [number, number, number, number] = [0, 0, 1, 1]; private still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -235,7 +242,7 @@ export class PetView {
   private eyes: Eyes = ""; private swap = 0; private blink = -1; private nextBlink = 0; private gaze = [0, 0]; private gazeTo = [0, 0]; private gazed = 0; private twitch = [0, 0]; private nextTwitch = 0; private habit: (Habit & { t: number }) | null = null; private nextHabit = 0; private lean = 0;
   private flow = 0; private flowed = 0; private shown = ""; private timers = new Set<number>(); private bub = 0; private sayT = 0; private tickT: number; private hue = 0; private pulse = 0; private tune = false; private at = [0, 0];
   // Music: beats counted since it started, the tempo, how hard it hits, the singing, and the microphone.
-  private bt = 0; private bpm = 0; private force = 0.6; private lv = 0; private mic = 0; private heardMic = 0; private mv = { hx: 0, hy: 0, hr: 0, le: 0, sq: 0, ear: 0 }; private vibe = 0; private mane: Mane | null = null; private lit = new Map<number, { e: Element; t: number }>();
+  private woozy = 0; private bt = 0; private bpm = 0; private force = 0.6; private lv = 0; private mic = 0; private heardMic = 0; private mv = { hx: 0, hy: 0, hr: 0, le: 0, sq: 0, ear: 0 }; private vibe = 0; private mane: Mane | null = null; private lit = new Map<number, { e: Element; t: number }>();
   readonly mind: Mind;
   constructor(private host: HTMLElement) {
     host.classList.add("pet"); if (!document.getElementById("pet-css")) { const s = document.createElement("style"); s.id = "pet-css"; s.textContent = PET_CSS; document.head.append(s); }
@@ -278,7 +285,7 @@ export class PetView {
     if (this.cfg.desk === "none") return [i ? 38 : -38, 208]; if (lap) { const p = padAt((i ? 1.65 : -1.65) * (this.mousing ? 1.45 : 1), 5.7); return [p[0], p[1] - 9]; } const p = at(i ? 3 : -3, this.facing ? 1.6 : 1.2); return [p[0], p[1] - 6];
   }
   private pose(dt: number, now: number) {
-    const G = HANDS[this.mood], t = this.mood === "rage" || this.mood === "blue" ? this.bt : this.mood === "dance" || this.mood === "sing" ? this.bt / 2 : (now - this.t0) / 1000, m = this.art.face.m, slow = this.mood === "tired" || this.mood === "sleepy" ? 7 : 1; let sy = 0;
+    const G = HANDS[this.mood], t = this.mood === "rage" || this.mood === "blue" || this.mood === "festive" || this.mood === "hype" ? this.bt : this.mood === "dance" || this.mood === "sing" ? this.bt / 2 : (now - this.t0) / 1000, m = this.art.face.m, slow = this.mood === "tired" || this.mood === "sleepy" ? 7 : 1; let sy = 0;
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, busy = Date.now() - this.keyed[i] < 420 || this.down.size > 0 || (i === this.hand && Date.now() - this.moused < 700); let to: number[] | null = null; const pull = this.reach(i, s);
       if (!pull && !busy && (Date.now() - Math.max(...this.keyed) > 600)) to = this.habit?.paws?.(s, (now - this.habit.t) / 1000, m) ?? G?.(s, t, m) ?? null;
@@ -304,12 +311,15 @@ export class PetView {
     if (K && this.frame % 6 === 0) { this.hue = (this.hue + 4) % 380; put(this.host.querySelector(".rgb"), "gradientTransform", `translate(${this.hue} 0)`); }
     if (this.habit && (now - this.habit.t) / 1000 > this.habit.s) this.habit = null; if (this.habit && mood !== "calm") this.habit = null;
     const want = { ...look(mood), ...live, ...(this.habit?.pose((now - this.habit.t) / 1000) ?? {}) }; this.idle(now, L, calm, asleep); this.mouth(want, mood); this.gear(gone, mood, want);
+    // Late at night the eyes give up first: heavy lids that droop and jump open, one lower than the other, and a gaze that swims in circles.
+    const tired = WOOZY.has(mood) ? Math.max(this.mind.drowsy, mood === "sleepy" ? 1 : 0) : 0; this.woozy += (tired - this.woozy) * (1 - Math.exp(-dt * 1.6)); const D = this.woozy;
+    if (D > 0.01) { const s = now / 1000, c = s % 4.6, drop = c < 3.6 ? ramp(0, 3.4, c) : 1 - ramp(3.6, 3.85, c); want.u = Math.max(want.u, D * (0.4 + 0.3 * drop)); want.d += D * 0.13; want.lx += D * 7 * Math.cos(s * 1.7); want.ly += D * 4 * Math.sin(s * 1.7); want.hr += D * 6 * wave(s * 0.13); want.hy += D * 7 * drop; want.el -= D * 8; want.er -= D * 8; want.bo = Math.max(want.bo, D * 0.6); want.bt -= D * 0.35; }
     want.le += this.lean; want.el += this.twitch[0]; want.er += this.twitch[1];
     // Faces settle quickly; the body, ears and head overshoot a little, like something soft.
     // Small steps, or springs blow up when frames are far apart (asleep, or a busy PC).
     const steps = Math.ceil(dt / 0.013), h = dt / steps; for (const k of KEYS) { const soft = k === "hx" || k === "hy" || k === "hr" || k === "el" || k === "er" || k === "le" || k === "sq" || k === "ta" || k === "es", w = soft ? 15 : 19, z = soft ? 0.52 : 1; for (let n = 0; n < steps; n++) { this.vel[k] += ((want[k] - P[k]) * w * w - 2 * z * w * this.vel[k]) * h; P[k] += this.vel[k] * h; } }
     if (this.fast) for (const k of ["mh", "mw"] as const) { P[k] += ((want[k] ?? 0) - P[k]) * (1 - Math.exp(-dt * 26)); this.vel[k] = 0; }
-    const go = this.still ? 0 : 1, H = this.ph, M = this.groove(dt, mood, gone); H.b += P.br * dt; H.s += P.sr * dt; H.j += P.jr * dt; H.n += P.nr * dt; H.t += P.tr * dt; H.f += P.fr * dt; if (mood === "dance" || mood === "sing") { H.j = this.bt; H.s = H.n = this.bt / 2; }
+    const go = this.still ? 0 : 1, H = this.ph, M = this.groove(dt, mood, gone); H.b += P.br * dt; H.s += P.sr * dt; H.j += P.jr * dt; H.n += P.nr * dt; H.t += P.tr * dt; H.f += P.fr * dt; if (mood === "dance" || mood === "sing" || mood === "festive" || mood === "hype") { H.j = this.bt; H.s = H.n = this.bt / 2; }
     for (let n = 0; n < steps; n++) { this.kv += (-this.kick * 620 - this.kv * 26) * h; this.kick += this.kv * h; } this.pulse *= Math.exp(-dt * 7);
     const breath = wave(H.b) * P.ba * 0.0075 * go, up = Math.abs(Math.sin(H.j * Math.PI)) * P.ja * go, land = P.ja > 1 ? Math.pow(1 - Math.abs(Math.sin(H.j * Math.PI)), 3) * P.ja * 0.005 * go : 0, sq = P.sq + land - breath + this.kick * 0.01 + this.pulse * 0.02 + M.sq * go, sway = (P.le + wave(H.s) * P.sa * go + M.le * go), sh = Math.sin(now * 0.085) * P.sh * go;
     put(this.el.all, "transform", `translate(${sh.toFixed(2)} ${(-up).toFixed(2)})rotate(${(sway * 0.62).toFixed(2)} 0 234)`); put(this.el.body, "transform", `translate(0 234)scale(${(1 + sq * 0.55).toFixed(4)} ${(1 - sq).toFixed(4)})translate(0 -234)`);
@@ -319,7 +329,7 @@ export class PetView {
     // Eyes: follow the pointer, blink, and change kind only while shut.
     const eyes = live.eyes ?? LOOKS[mood].eyes ?? ""; let shut = 0; if (this.blink >= 0) { this.blink += dt; const b = this.blink / 0.17; shut = b < 0.4 ? b / 0.4 : b < 0.55 ? 1 : Math.max(0, 1 - (b - 0.55) / 0.45); if (b > 1) this.blink = -1; }
     if (eyes !== this.eyes || this.swap > 0) { this.swap += dt / 0.09; if (this.swap >= 1 && eyes !== this.eyes) { this.eyes = eyes; this.swap = 1; } shut = Math.max(shut, this.swap < 1 ? this.swap : Math.max(0, 2 - this.swap)); if (this.swap >= 2) this.swap = 0; }
-    const own = Math.abs(P.lx) + Math.abs(P.ly) > 2 ? 0.2 : 1, lx = P.lx * 0.7 + this.gaze[0] * own, ly = P.ly * 0.7 + this.gaze[1] * own; this.rig.draw(P, this.eyes, shut, lx, ly); put(this.el.face, "transform", `translate(${(lx * 0.4).toFixed(1)} ${(ly * 0.35).toFixed(1)})`);
+    const own = Math.abs(P.lx) + Math.abs(P.ly) > 2 ? 0.2 : 1, lx = P.lx * 0.7 + this.gaze[0] * own, ly = P.ly * 0.7 + this.gaze[1] * own; this.rig.draw(P, this.eyes, shut, lx, ly, this.woozy); put(this.el.face, "transform", `translate(${(lx * 0.4).toFixed(1)} ${(ly * 0.35).toFixed(1)})`);
     // Dizzy stars run around the head: small and faint at the back.
     if (mood === "dizzy") [...this.el.orbit!.firstElementChild!.children].forEach((e, i) => { const a = now * 0.0042 + i * 2.0944, z = Math.sin(a); put(e, "transform", `translate(${(Math.cos(a) * 92 + P.hx).toFixed(1)} ${(34 + z * 17 + P.hy).toFixed(1)})rotate(${(a * 57).toFixed(0)})scale(${(0.8 + z * 0.34).toFixed(2)})`); put(e, "opacity", (0.72 + z * 0.28).toFixed(2)); });
     this.pose(dt, now); if (!this.fetch) this.stream(now, L);
@@ -327,12 +337,15 @@ export class PetView {
   /** Moves that belong to the beat. They are added after the springs, so they land on time. */
   private groove(dt: number, mood: Mood, gone: number) {
     const M = this.mv, how = this.fetch ? undefined : MUSIC[mood]; this.vibe += ((how ? 1 : 0) - this.vibe) * (1 - Math.exp(-dt * 5)); if (!how) { for (const k in M) M[k as "hx"] *= Math.exp(-dt * 9); return M; }
-    const bpm = this.bpm || how.bpm, was = Math.floor(this.bt); this.bt += (gone * bpm) / 60; if (Math.floor(this.bt) !== was && mood !== "blue" && mood !== "chill") this.pulse = Math.max(this.pulse, 0.6);
+    const bpm = this.bpm || how.bpm, was = Math.floor(this.bt); this.bt += (gone * bpm) / 60; if (Math.floor(this.bt) !== was && mood !== "blue" && mood !== "chill" && mood !== "romance" && mood !== "devotion") this.pulse = Math.max(this.pulse, 0.6);
     // Very fast songs are nodded at half speed, like people do.
     const b = mood === "rage" && bpm < 125 ? this.bt * 2 : this.bt / (bpm > how.max ? 2 : 1), p = b - Math.floor(b), q = p < 0.62 ? (p / 0.62) * 0.5 : 0.5 + ((p - 0.62) / 0.38) * 0.5, hit = (0.5 + 0.5 * Math.cos(q * 6.2832)) ** 1.3, side = Math.sin(b * Math.PI), F = 0.6 + 0.4 * this.force, v = this.vibe, ear = M.hy;
     if (mood === "rage") { M.hy = v * F * (-9 + 36 * hit); const w = this.cfg.hair ? 1 : 0.3; M.hr = v * F * w * (10 * Math.sin(b * Math.PI + 0.9) + 3 * side); M.hx = v * F * w * 9 * side; M.le = v * F * w * 3.4 * side; M.sq = v * F * (0.075 * hit - 0.02); }
     else if (mood === "chill") { M.hy = v * 6.5 * hit; M.hr = v * 4.2 * Math.sin((b * Math.PI) / 2); M.hx = v * 2.5 * Math.sin((b * Math.PI) / 2); M.le = v * 1.7 * Math.sin((b * Math.PI) / 2); M.sq = v * 0.01 * hit; }
     else if (mood === "blue") { const s = Math.sin((b * Math.PI) / 4); M.hy = v * 2.6 * (0.5 - 0.5 * Math.cos((b * Math.PI) / 2)); M.hr = v * 5 * s; M.hx = v * 4 * s; M.le = v * 2.6 * s; M.sq = 0; }
+    else if (mood === "festive") { M.hy = v * 9 * hit; M.hr = v * 5 * side; M.hx = v * 4 * side; M.le = v * 5 * side; M.sq = v * 0.03 * hit; }
+    else if (mood === "romance" || mood === "devotion") { const k = mood === "romance" ? 1.5 : 0.7, s = Math.sin((b * Math.PI) / 4); M.hy = v * 2 * hit; M.hr = v * 5 * k * s; M.hx = v * 4 * k * s; M.le = v * 2.6 * k * s; M.sq = 0; }
+    else if (mood === "hype") { M.hy = v * 15 * hit; M.hr = v * 6 * side; M.hx = v * 4 * side; M.le = v * 2 * side; M.sq = v * 0.05 * hit; }
     else { M.hy = v * 4 * hit; M.hr = M.hx = M.le = M.sq = 0; }
     M.ear += ((M.hy - ear) * 3.2 - M.ear) * (1 - Math.exp(-dt * 16)); return M;
   }
@@ -388,10 +401,10 @@ export class PetView {
   }
   /** The mouth follows your voice, or else the singing in the song. */
   private mouth(want: Partial<Pose>, mood: Mood) {
-    if (Date.now() - this.heardMic > 400) this.mic = 0; const quiet = mood === "sleep" || mood === "dream" || mood === "sneeze" || mood === "yawn" || mood === "eat", d = performance.now() / 1000, v = this.mic || (mood === "chat" && Date.now() - this.heardMic > 2000 ? Math.max(0, 0.5 * wave(d * 2.3) + 0.35 * wave(d * 3.7)) : 0);
+    if (Date.now() - this.heardMic > 400) this.mic = 0; const quiet = mood === "sleep" || mood === "dream" || mood === "yawn" || mood === "eat", d = performance.now() / 1000, v = this.mic || (mood === "chat" && Date.now() - this.heardMic > 2000 ? Math.max(0, 0.5 * wave(d * 2.3) + 0.35 * wave(d * 3.7)) : 0);
     if (!quiet && v > 0 && (this.cfg.desk === "gaming" ? this.boom > 0.6 : this.held)) { Object.assign(want, { mh: 3 + 16 * v ** 0.7, mw: 7.5 + 4 * v, mn: -2, mc: 1, b1: 2, b2: 1 }); this.fast = true; return; }
     this.fast = !!MUSIC[mood] && this.tune; if (!this.fast) return; const s = this.lv;
-    if (mood === "sing") { want.mh = 2 + 19 * s; want.mw = 6 + 4 * s; } else if (mood === "rage") want.mh = 5 + 15 * s; else if (mood === "dance") want.mh = 9 * s; else want.mh = Math.max(0, 7 * s - 1.2);
+    if (mood === "devotion") want.mh = Math.max(0, 5 * s - 1.5); else if (mood === "festive" || mood === "hype") want.mh = 7 + 11 * s; else if (mood === "sing") { want.mh = 2 + 19 * s; want.mw = 6 + 4 * s; } else if (mood === "rage") want.mh = 5 + 15 * s; else if (mood === "dance") want.mh = 9 * s; else want.mh = Math.max(0, 7 * s - 1.2);
   }
   private fast = false;
   get talking() { return this.mic > 0 || !this.heardMic; }
@@ -408,7 +421,7 @@ export class PetView {
   private feel(m: Mood, again = false) {
     this.t0 = performance.now(); this.flow = 0; this.flowed = this.t0; if (!this.cfg || (this.shown === m && !again)) return; this.shown = m; this.host.dataset.mood = m; const on = (SIGNS[m] ?? "").split(" ").filter((n) => n !== "mane" || this.cfg.hair); if (m === "eat") on.push("prop");
     if (m === "sleep" || m === "dream") this.host.querySelector(".say")?.classList.remove("on"); this.host.querySelectorAll<SVGGElement>(".sg").forEach((e) => e.classList.toggle("on", on.some((n) => n && e.classList.contains(n))));
-    if (again) return; if (m === "startled" || m === "wow") { this.word("!", 0, -4, 26, "#ff5268"); for (let i = 0; i < 8; i++) this.ray(i); } if (m === "curious") this.word("?", 74, 6, 26, "#5b8df0", 1700); if (m === "cheer" || m === "excited") this.confetti(26); if (m === "sneeze") this.wait(1180, () => { if (this.mood === "sneeze") this.achoo(); });
+    if (again) return; if (m === "startled" || m === "wow") { this.word("!", 0, -4, 26, "#ff5268"); for (let i = 0; i < 8; i++) this.ray(i); } if (m === "curious") this.word("?", 74, 6, 26, "#5b8df0", 1700); if (m === "cheer" || m === "excited") this.confetti(26);
   }
   private stream(now: number, L: number) {
     const s = STREAM[this.mood]; if (this.mood === "eat") { const t = (now - this.t0) / 1000, k = 1.5 * (t < 1.6 ? 1 : t < 3 ? 0.84 : t < 4.5 ? 0.66 : 0.46); put(this.el.prop!.firstElementChild, "transform", `translate(${this.now.hx.toFixed(1)} ${(this.art.face.m + 19 + this.now.hy + wave(t * 2.1)).toFixed(1)})scale(${k.toFixed(2)})`); }
@@ -425,6 +438,7 @@ export class PetView {
   heart(size = 1, c = any(["#ff5d7d", "#ff7fa0", "#ff4569"])) { const s = rnd(3, 5.2) * size; this.pop(`<g shape-rendering="crispEdges">${HEART.map((r, j) => [...r].map((v, i) => (v === "0" ? "" : `<rect x="${((i - 3.5) * s).toFixed(1)}" y="${((j - 3) * s).toFixed(1)}" width="${(s + 0.3).toFixed(1)}" height="${(s + 0.3).toFixed(1)}" fill="${v === "2" ? "#fff" : c}"/>`)).join("")).join("")}</g>`, rnd(-78, 78), rnd(12, 40), { dx: rnd(-10, 10), dy: rnd(-66, -46), ms: 1500, cls: "bit heart" }); }
   word(s: string, x: number, y: number, size = 17, c = "#fff", ms = 1000) { this.pop(`<text font-size="${size}" fill="${c}" stroke="${c === "#fff" ? INK : "#fff"}" stroke-width="5" stroke-linejoin="round" paint-order="stroke" style="font-weight:800">${s}</text>`, x, y, { dy: -16, r0: rnd(-9, 9), ms }); }
   confetti(n: number) { for (let i = 0; i < n; i++) { const c = any(CONFETTI), a = Math.random(); this.pop(a < 0.4 ? `<rect x="-4" y="-2.500" width="8" height="5" rx="1" fill="${c}"/>` : a < 0.7 ? `<circle r="3.200" fill="${c}"/>` : `<path d="M-6 0q3 -5 6 0t6 0" fill="none" stroke="${c}" stroke-width="2.800" stroke-linecap="round"/>`, rnd(-30, 30), rnd(20, 60), { dx: rnd(-135, 135), dy: rnd(-250, -120), fall: rnd(230, 380), r: rnd(-540, 540), ms: rnd(1500, 2500), wait: n > 6 ? rnd(0, 260) : 0 }); } }
+  petal() { const c = any(["#ff9a1f", "#ffb52e", "#f2701d", "#e8433f"]); this.pop(`<path d="M0 -6C5 -5 6 1 0 6C-6 1 -5 -5 0 -6Z" fill="${c}" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>`, rnd(-112, 112), rnd(-12, 24), { dx: rnd(-22, 22), dy: 60, fall: 90, r: rnd(-260, 260), r0: rnd(0, 360), s: rnd(0.8, 1.3), ms: rnd(1500, 2200) }); }
   twinkle(x: number, y: number, s = 1) { this.pop(`<path d="${star(11)}" fill="#ffe27a" stroke="#c98a1c" stroke-width="1.600" stroke-linejoin="round"/>`, x, y, { dy: -6, r: 50, s: s * rnd(0.6, 1.15), ms: 900 }); }
   bolt(s: number) { this.pop(`<path d="M3 -15L-8 3H-1L-4 15L8 -4H1Z" fill="#ffd23c" stroke="#7a2b12" stroke-width="2" stroke-linejoin="round"/>`, s * rnd(84, 112), rnd(20, 70), { dx: s * 12, dy: -18, r0: s * 14, s: rnd(0.9, 1.4), ms: 620 }); }
   /** Little curves next to the mouth while it talks. */
@@ -439,7 +453,6 @@ export class PetView {
   blow(x: number, y: number, wait = 0) { this.pop(`<circle r="${rnd(4, 8).toFixed(1)}" fill="#cfe9ff" fill-opacity=".5" stroke="#fff" stroke-width="1.800"/><circle cx="-2" cy="-2" r="1.500" fill="#fff"/>`, x, y, { dx: rnd(-26, 26), dy: -100, ms: 1900, wait }); }
   flame() { for (let i = 0; i < 6; i++) this.pop(`<path d="M0 -9C6 -2 7 4 0 8C-7 4 -6 -2 0 -9Z" fill="${any(["#ffb347", "#ff8a3d", "#ffd86b"])}"/>`, rnd(-4, 4), this.art.face.m + 8, { dx: rnd(-22, 22), dy: 30, s: rnd(0.6, 1.1), ms: 560, wait: i * 45 }); }
   private ray(i: number) { const a = (i / 8) * 6.2832 + 0.4, x = Math.cos(a), y = Math.sin(a); if (y > 0.6) return; this.pop(`<path d="M0 -8V8" stroke="#ffd45e" stroke-width="4" stroke-linecap="round"/>`, x * 104, 96 + y * 84, { dx: x * 20, dy: y * 18, r0: (a * 180) / Math.PI + 90, ms: 480 }); }
-  private achoo() { this.word("achoo!", -64, 50, 21, "#fff", 1200); this.jolt(5); for (let i = 0; i < 12; i++) this.pop(`<circle r="${rnd(1.8, 3.6).toFixed(1)}" fill="#cfe9ff" stroke="#fff" stroke-width="1"/>`, rnd(-6, 6), this.art.face.m + 16, { dx: rnd(-64, 64), dy: rnd(6, 34), fall: 24, ms: rnd(420, 800) }); }
   private jolt(n: number) { this.kv += n * 26; }
 
   private label(g: Element, s: string, x: number, y: number) { const t = g.querySelector("text")!, r = g.querySelector("rect")!; t.textContent = s.slice(0, 24); const w = Math.max(34, t.getBBox().width + 20), [l, , bw] = this.box; x = Math.min(l + bw - 2 - w / 2, Math.max(l + 2 + w / 2, x)); t.setAttribute("x", String(x)); t.setAttribute("y", String(y + 15.5)); r.setAttribute("x", String(x - w / 2)); r.setAttribute("y", String(y)); r.setAttribute("width", String(w)); }
@@ -452,11 +465,11 @@ export class PetView {
   // ---- what happens on the PC ----
   /** `vk` 0 means "some key on this side", used when exact keys are hidden. */
   key(vk: number, left: boolean, down: boolean) {
-    if (!this.cfg) return; if (!vk) { if (!down) return; const s = left ? LEFT : RIGHT; vk = s[Math.floor(Math.random() * s.length)]; this.wait(110, () => this.key(vk, left, false)); }
-    const k = alias(vk), el = this.host.querySelector(`[data-k="${k}"]`); if (!down) { this.down.delete(k); const l = this.lit.get(k); if (!l) return; this.lit.delete(k);
+    if (!this.cfg) return; const real = vk; if (!vk) { if (!down) return; const s = left ? LEFT : RIGHT; vk = s[Math.floor(Math.random() * s.length)]; this.wait(110, () => this.key(vk, left, false)); }
+    const k = alias(vk), el = this.host.querySelector(`[data-k="${k}"]`); if (!down) { this.down.delete(k); this.mind.free(real); const l = this.lit.get(k); if (!l) return; this.lit.delete(k);
       // A quick tap still glows long enough to be seen.
       this.wait(Math.max(0, 150 - (Date.now() - l.t)), () => { if (this.lit.has(k)) { l.e.remove(); return; } el?.classList.remove("on"); l.e.classList.add("off"); this.wait(240, () => l.e.remove()); }); return; }
-    this.mind.key(); this.habit = null; this.jolt(1); this.down.add(k); if (el) { el.classList.add("on"); this.glow(k, el); } const p = keyAt(k, this.facing, this.cfg.desk), i = k === 32 ? (left === this.facing ? 1 : 0) : p[0] < 0 ? 0 : 1; this.keyed[i] = Date.now();
+    this.mind.key(real); this.habit = null; this.jolt(1); this.down.add(k); if (el) { el.classList.add("on"); this.glow(k, el); } const p = keyAt(k, this.facing, this.cfg.desk), i = k === 32 ? (left === this.facing ? 1 : 0) : p[0] < 0 ? 0 : 1; this.keyed[i] = Date.now();
     if (this.cfg.desk === "none") { this.arms[i][1] -= 12; this.aim[i] = this.home(i); } else { this.aim[i] = [p[0] + (k === 32 ? (i ? 20 : -20) : 0), p[1] - (this.cfg.desk === "laptop" ? 20 : 23)]; this.arms[i][1] -= 5; } if (this.mood === "focus") this.pop(`<path d="M0 -4V4" stroke="#ffe27a" stroke-width="2.600" stroke-linecap="round"/>`, p[0] + rnd(-9, 9), p[1] - 14, { dx: rnd(-14, 14), dy: -20, r0: rnd(-30, 30), ms: 380 });
   }
   /** Lights the key itself, above its neighbours. */
@@ -480,8 +493,8 @@ export class PetView {
     if (!this.cfg) return; const [l, t, w, h] = this.box, x = l + fx * w, y = t + fy * h, d = Math.hypot(x, y - 112) || 1, far = Math.min(1, d / 120); this.gazeTo = [(x / d) * far * 5, ((y - 112) / d) * far * 4]; this.gazed = performance.now(); this.mind.near(x, y);
   }
   /** Music on this PC, some twenty times a second: its kind, how hard it hits, its tempo, where in the beat we are, and how loud the singing is. */
-  music(on: boolean, s?: { feel: Tune; force: number; bpm: number; phase: number; voice: number }) {
-    if (!this.cfg) return; if (on || this.tune) this.mind.music(on, s?.feel); this.tune = on; if (!on || !s) { this.bpm = this.lv = 0; this.force = 0.6; return; }
+  music(on: boolean, s?: { nth?: number; feel: Tune; force: number; bpm: number; phase: number; voice: number }) {
+    if (!this.cfg) return; if (on || this.tune) this.mind.music(on, s?.feel, s?.nth); this.tune = on; if (!on || !s) { this.bpm = this.lv = 0; this.force = 0.6; return; }
     this.bpm = s.bpm; this.force = s.force; this.lv = Math.min(1, s.voice * 1.5); const off = s.phase - (this.bt - Math.floor(this.bt)), d = off - Math.round(off); this.bt += d * (Math.abs(d) > 0.3 ? 0.5 : 0.25);
   }
   /** How loud the person talks into the microphone, 0 to 1. */

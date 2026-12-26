@@ -132,7 +132,7 @@ fn apply(app: &AppHandle, c: &Config) {
     let e = &c.extras;
     stream::KEYS.store(e.pet_stream_keys, Relaxed);
     stream::pet(json!({ "kind": e.pet_kind, "color": e.pet_color, "name": e.pet_name, "showName": e.pet_show_name, "desk": e.pet_desk, "face": e.pet_face, "accent": e.pet_accent,
-        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "lively": e.pet_lively, "talk": e.pet_talk, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right, "hair": e.pet_hair }).to_string());
+        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "lively": e.pet_lively, "talk": e.pet_talk, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right, "hair": e.pet_hair, "bedtime": e.pet_bedtime }).to_string());
     if !e.pet_stream {
         stream::stop();
     } else if !e.pet_token.is_empty() {

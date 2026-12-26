@@ -53,3 +53,4 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [ ] Pet emotions + key glow released as 0.4.4 (26 Dec 2026): Sayan checks on his PC with real songs and a call
 ## Next
 Fix what 0.4.2 shows on the PC (first in-app update, nine anime wallpapers), then AI depth and AI generation. Faster fixes: run the quick test of the changed part first, stop after the same failure twice.
+- Pet moods after 0.4.4 (in the updated 0.4.4): feel.rs `kind` (title words), `triple` (dhak/dhol beat), `drop` (hype), sad needs 12 s of proof; petBedtime switch; `drowsy` in petmind.ts drives the woozy eyes in petart.ts/petface.ts; TRY holds when each feeling comes. Sneeze and hot are gone

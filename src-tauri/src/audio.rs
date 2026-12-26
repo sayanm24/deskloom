@@ -1,7 +1,7 @@
 //! Listens to what the PC is playing and turns it into 48 bars for visualizers.
 //! Nothing is recorded or stored. Runs only while something on screen uses it.
 use crate::{
-    feel::{hint, Ear, Heard},
+    feel::{hint, kind, Ear, Heard},
     stream, Shared,
 };
 use cpal::{
@@ -116,6 +116,7 @@ fn session(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut check = Instant::now();
     let mut quiet = false;
     let (mut ear, mut title, mut turn) = (Ear::new(rate), String::new(), 0u32);
+    let mut nth = 0u32;
     while (WANT.load(Relaxed) || PET.load(Relaxed)) && !bad.load(Relaxed) {
         thread::sleep(Duration::from_millis(33));
         if check.elapsed() > Duration::from_secs(3) {
@@ -128,16 +129,17 @@ fn session(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             let new = std::mem::take(&mut ring.lock().unwrap().fresh);
             let t = TITLE.lock().unwrap().clone();
             if t != title {
-                ear.hint = hint(&t);
+                (ear.hint, ear.kind) = (hint(&t), kind(&t));
                 ear.reset();
                 title = t;
+                nth += 1;
             }
             ear.feed(&new);
             let h = ear.now();
             *HEARD.lock().unwrap() = h;
             turn += 1;
             if let (true, true, Some(h)) = (turn % 2 == 0, SONG_ON.load(Relaxed), h) {
-                tell_pet(app, "music", json!({ "on": true, "feel": h.feel.name(), "force": h.force, "bpm": h.bpm, "phase": h.phase, "voice": h.voice }));
+                tell_pet(app, "music", json!({ "on": true, "nth": nth, "feel": h.feel.name(), "force": h.force, "bpm": h.bpm, "phase": h.phase, "voice": h.voice }));
             }
         }
         if !WANT.load(Relaxed) {

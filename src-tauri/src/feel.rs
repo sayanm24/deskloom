@@ -16,6 +16,12 @@ pub enum Feel {
     Dance,
     Chill,
     Blue,
+    /// Dhak, dhol and folk beats: a happy festival, never a sad song.
+    Festive,
+    Romance,
+    Devotion,
+    /// The beat just dropped.
+    Hype,
 }
 impl Feel {
     pub fn name(self) -> &'static str {
@@ -24,6 +30,10 @@ impl Feel {
             Feel::Dance => "dance",
             Feel::Chill => "chill",
             Feel::Blue => "blue",
+            Feel::Festive => "festive",
+            Feel::Romance => "romance",
+            Feel::Devotion => "devotion",
+            Feel::Hype => "hype",
         }
     }
 }
@@ -45,6 +55,28 @@ pub fn hint(title: &str) -> (f32, f32) {
         wild -= 0.12;
     }
     (wild, sad)
+}
+
+/// Some kinds are known by their name better than by their sound. Only the title counts, not the artist.
+pub fn kind(title: &str) -> Option<Feel> {
+    let t = title.split('|').next().unwrap_or("").to_lowercase();
+    let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).collect();
+    let has = |l: &[&str]| l.iter().any(|w| words.contains(w));
+    let part = |l: &[&str]| l.iter().any(|w| t.contains(w));
+    let (wild, sad) = hint(&t);
+    if wild > 0.0 {
+        None
+    } else if has(&["aarti", "arti", "bhajan", "bhajans", "mantra", "chalisa", "stotram", "stotra", "kirtan", "shlok", "namah", "namaha", "mahalaya", "gayatri", "gurbani", "shabad", "hymn", "worship"]) || part(&["মহালয়া", "ভজন", "आरती", "भजन", "मंत्र", "चालीसा"]) {
+        Some(Feel::Devotion)
+    } else if has(&["durga", "durgapuja", "pujo", "puja", "pooja", "gouri", "gauri", "dhak", "dhaak", "dhaker", "dhunuchi", "agomoni", "bijoya", "navratri", "garba", "dandiya", "holi", "dhol", "bhangra", "ganpati", "bihu", "diwali", "baraat", "festival"])
+        || part(&["দুর্গা", "পুজো", "পূজা", "গৌরী", "আগমনী", "ঢাকের", "दुर्गा", "नवरात्रि", "होली", "ढोल"])
+    {
+        Some(Feel::Festive)
+    } else if sad <= 0.0 && (has(&["love", "romantic", "romance", "pyaar", "pyar", "ishq", "ishk", "mohabbat", "bhalobasa", "bhalobashi", "prem", "premer", "sanam", "valentine"]) || part(&["ভালোবাসা", "ভালোবাসি", "প্রেম", "प्यार", "इश्क", "मोहब्बत"])) {
+        Some(Feel::Romance)
+    } else {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,6 +104,8 @@ pub struct Traits {
     pub bright: f32,
     pub minor: f32,
     pub gaps: f32,
+    /// Three small steps in a beat instead of two, like dhak and folk drums.
+    pub triple: f32,
 }
 
 pub struct Ear {
@@ -95,6 +129,13 @@ pub struct Ear {
     feel: Feel,
     rival: Option<(Feel, usize)>,
     pub hint: (f32, f32),
+    pub kind: Option<Feel>,
+    /// Bass: right now, over the last seconds, and the most this song has.
+    bass: (f32, f32, f32),
+    /// How wild this song has been lately.
+    high: f32,
+    /// The last drop, in steps.
+    drop: Option<usize>,
 }
 
 fn slide(v: &mut f32, to: f32, k: f32) {
@@ -128,13 +169,17 @@ impl Ear {
             feel: Feel::Dance,
             rival: None,
             hint: (0.0, 0.0),
+            kind: None,
+            bass: (0.0, 0.0, 1e-4),
+            high: 0.0,
+            drop: None,
         }
     }
     /// A new song: forget the old one's beat and mood.
     pub fn reset(&mut self) {
-        let (rate, hint) = (self.rate, self.hint);
+        let (rate, hint, kind) = (self.rate, self.hint, self.kind);
         *self = Ear::new(rate);
-        self.hint = hint;
+        (self.hint, self.kind) = (hint, kind);
     }
     fn fps(&self) -> f32 {
         self.rate / HOP as f32
@@ -197,6 +242,16 @@ impl Ear {
         let v = (sum(300.0, 3400.0).sqrt() * gain * 1.1 - 0.12).clamp(0.0, 1.0);
         let quick = if v > self.voice { 0.6 } else { 0.3 };
         slide(&mut self.voice, v, quick);
+
+        // A drop: the bass was gone for some seconds and now it is back in full.
+        let b = sum(35.0, 110.0).sqrt() * gain;
+        slide(&mut self.bass.0, b, 1.0 - (-1.0 / (0.3 * fps)).exp());
+        let (now, past, most) = self.bass;
+        if self.n as f32 > 10.0 * fps && past < 0.32 * most && now > 0.55 * most && self.high > 0.36 && self.drop.is_none_or(|d| (self.n - d) as f32 > 20.0 * fps) {
+            self.drop = Some(self.n);
+        }
+        slide(&mut self.bass.1, b, 1.0 - (-1.0 / (2.5 * fps)).exp());
+        self.bass.2 = if self.n as f32 > 2.0 * fps { (most * 0.9995).max(self.bass.0) } else { self.bass.0 };
 
         // Rough: noise and distortion fill the space between the notes.
         if rms > 0.0015 {
@@ -316,6 +371,8 @@ impl Ear {
         let d = want - self.phase;
         let d = d - d.round();
         self.phase = (self.phase + if d.abs() > 0.25 { d } else { d * 0.5 }).rem_euclid(1.0);
+        let three = (ac(lag / 3.0) + ac(lag * 2.0 / 3.0)) * 0.5 - ac(lag / 2.0).max(ac(lag / 4.0));
+        slide(&mut self.traits.triple, (three / zero).clamp(-1.0, 1.0), 0.25);
         // Notes and drum hits per second.
         let mean = x.iter().sum::<f32>() / n as f32;
         let hits = (1..n - 1).filter(|&i| x[i] > x[i - 1] && x[i] >= x[i + 1] && x[i] > mean * 1.6 && x[i] > 0.05).count();
@@ -331,17 +388,29 @@ impl Ear {
         let a = 0.34 * unit(t.rough, 0.10, 0.50) + 0.18 * unit(t.dense, 1.0, 7.0) + 0.12 * unit(t.bright, 0.06, 0.5) + 0.14 * unit(t.busy, 0.03, 0.2) + 0.22 * drive + self.hint.0;
         slide(&mut self.arousal, a.clamp(0.0, 1.0), if self.n < 400 { 0.6 } else { 0.18 });
         let a = self.arousal;
+        self.high = (self.high * 0.99).max(a);
         let sad = unit(t.minor, -0.12, 0.2) + self.hint.1;
         // Each border is a little further away from the side we are on.
         let on = |f: Feel| if self.feel == f { 0.035 } else { -0.035 };
+        // Many happy folk songs use minor notes, and many songs begin softly. So sad needs time and clear proof, unless the title says it.
+        let told = self.hint.1 > 0.0;
+        let proof = if told { 0.55 } else { 0.72 };
+        let early = !told && (self.n as f32) < 12.0 * self.fps();
         let now = if a > 0.63 - on(Feel::Rage) {
             Feel::Rage
         } else if a > 0.33 - on(Feel::Dance) - on(Feel::Rage).max(0.0) {
             Feel::Dance
-        } else if sad > 0.55 - on(Feel::Blue) * 2.0 {
+        } else if !early && sad > proof - on(Feel::Blue) * 2.0 {
             Feel::Blue
         } else {
             Feel::Chill
+        };
+        let now = match self.kind {
+            Some(Feel::Festive) => Feel::Festive,
+            Some(Feel::Devotion) if now != Feel::Rage => Feel::Devotion,
+            Some(Feel::Romance) if a < 0.52 => Feel::Romance,
+            _ if (now == Feel::Dance || now == Feel::Rage && self.hint.0 <= 0.0) && t.dense > 3.5 && self.sure > 0.3 && t.triple > if self.feel == Feel::Festive { 0.1 } else if now == Feel::Rage { 0.3 } else { 0.18 } => Feel::Festive,
+            _ => now,
         };
         if now == self.feel {
             self.rival = None;
@@ -355,7 +424,13 @@ impl Ear {
             }
         };
         // At the start decide quickly, later only when the change stays.
-        let hold = if (self.n as f32) < self.fps() * 9.0 { 0.0 } else { 2.5 };
+        let hold = if (self.n as f32) < self.fps() * 9.0 {
+            0.0
+        } else if now == Feel::Blue {
+            5.0
+        } else {
+            2.5
+        };
         if (self.n - since) as f32 >= hold * self.fps() {
             self.feel = now;
             self.rival = None;
@@ -368,7 +443,7 @@ impl Ear {
             return None;
         }
         Some(Heard {
-            feel: self.feel,
+            feel: if self.feel != Feel::Blue && self.feel != Feel::Devotion && self.drop.is_some_and(|d| ((self.n - d) as f32) < 8.0 * self.fps()) { Feel::Hype } else { self.feel },
             force: unit(self.arousal, 0.05, 0.85).max(0.25),
             bpm: self.bpm,
             phase: self.phase,
