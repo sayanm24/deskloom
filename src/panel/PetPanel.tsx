@@ -40,7 +40,8 @@ export function Pet() {
       <Switch label="Let the pet react" note="Stroke its head, tickle its tummy, circle it with the pointer. Type too long and it wants a break. Wake it with typing and it gets cross. It counts words but never reads them." on={e.petFeelings} set={(petFeelings) => set({ petFeelings })} />
       {e.petFeelings && <><Slide label="How lively" v={e.petLively} set={(petLively) => set({ petLively })} />
         <Switch label="Let it talk" on={e.petTalk} set={(petTalk) => set({ petTalk })} />
-        <Switch label="Dance when music plays" on={e.petMusic} set={(petMusic) => set({ petMusic })} />
+        <Switch label="Give your pet a heart" note="It feels your music: headbangs to rage, dances to pop, nods to calm songs, goes soft with sad ones, and sings along. When you talk on the microphone, it talks too. DeskLoom never opens your microphone, it only sees how loud it is while another app uses it. Nothing is recorded." on={e.petMusic} set={(petMusic) => set({ petMusic })} />
+        {e.petMusic && <Switch label="Long hair for rage music" on={e.petHair} set={(petHair) => set({ petHair })} />}
         <Slide label="Patience" v={e.petPatience} min={20} max={400} step={10} set={(petPatience) => set({ petPatience })} show={`${e.petPatience} words`} />
         {e.petTalk && <>{text("When it needs a break", "petTired", "Stop writing! I need some rest.", 60)}{text("When you wake it", "petWoken", "Hey! I was sleeping!", 60)}</>}</>}
       <Slide label="Falls asleep after" v={e.petNap} min={20} max={900} step={10} set={(petNap) => set({ petNap })} show={e.petNap < 120 ? `${e.petNap} s` : `${Math.round(e.petNap / 60)} min`} />

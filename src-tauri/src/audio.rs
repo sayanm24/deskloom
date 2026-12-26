@@ -1,6 +1,9 @@
 //! Listens to what the PC is playing and turns it into 48 bars for visualizers.
 //! Nothing is recorded or stored. Runs only while something on screen uses it.
-use crate::Shared;
+use crate::{
+    feel::{hint, Ear, Heard},
+    stream, Shared,
+};
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     SampleFormat,
@@ -15,20 +18,40 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
+use windows::Win32::{
+    Media::Audio::{eCapture, eCommunications, eConsole, eRender, Endpoints::IAudioMeterInformation, IMMDeviceEnumerator, MMDeviceEnumerator},
+    System::Com::{CoCreateInstance, CLSCTX_ALL},
+};
 
 pub static WANT: AtomicBool = AtomicBool::new(false);
+/// The pet wants to feel the music (only while something is playing).
+pub static PET: AtomicBool = AtomicBool::new(false);
+/// What the pet hears now. `SONG_ON` says whether it counts as a song.
+pub static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
+pub static SONG_ON: AtomicBool = AtomicBool::new(false);
+/// The playing song's title; a new one makes the pet listen afresh.
+pub static TITLE: Mutex<String> = Mutex::new(String::new());
 const N: usize = 2048;
 pub const BANDS: usize = 48;
 
 struct Ring {
     buf: VecDeque<f32>,
+    /// What came in since the pet last listened.
+    fresh: Vec<f32>,
     at: Instant,
 }
 
 fn push(r: &Mutex<Ring>, mono: impl Iterator<Item = f32>) {
     if let Ok(mut r) = r.lock() {
-        r.buf.extend(mono);
+        if PET.load(Relaxed) && r.fresh.len() < 96_000 {
+            let new: Vec<f32> = mono.collect();
+            r.buf.extend(&new);
+            r.fresh.extend(new);
+        } else {
+            r.buf.extend(mono);
+        }
         let extra = r.buf.len().saturating_sub(N);
         r.buf.drain(..extra);
         r.at = Instant::now();
@@ -66,7 +89,7 @@ fn session(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let name = dev.name()?;
     let cfg = dev.default_output_config()?;
     let (ch, rate) = (cfg.channels() as usize, cfg.sample_rate().0 as f32);
-    let ring = Arc::new(Mutex::new(Ring { buf: VecDeque::from(vec![0.0; N]), at: Instant::now() }));
+    let ring = Arc::new(Mutex::new(Ring { buf: VecDeque::from(vec![0.0; N]), fresh: vec![], at: Instant::now() }));
     let bad = Arc::new(AtomicBool::new(false));
     let (r, e) = (ring.clone(), bad.clone());
     let on_err = move |_| e.store(true, Relaxed);
@@ -92,13 +115,33 @@ fn session(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut smooth = [0f32; BANDS];
     let mut check = Instant::now();
     let mut quiet = false;
-    while WANT.load(Relaxed) && !bad.load(Relaxed) {
+    let (mut ear, mut title, mut turn) = (Ear::new(rate), String::new(), 0u32);
+    while (WANT.load(Relaxed) || PET.load(Relaxed)) && !bad.load(Relaxed) {
         thread::sleep(Duration::from_millis(33));
         if check.elapsed() > Duration::from_secs(3) {
             check = Instant::now();
             if host.default_output_device().and_then(|d| d.name().ok()).as_deref() != Some(&name) {
                 break;
             }
+        }
+        if PET.load(Relaxed) {
+            let new = std::mem::take(&mut ring.lock().unwrap().fresh);
+            let t = TITLE.lock().unwrap().clone();
+            if t != title {
+                ear.hint = hint(&t);
+                ear.reset();
+                title = t;
+            }
+            ear.feed(&new);
+            let h = ear.now();
+            *HEARD.lock().unwrap() = h;
+            turn += 1;
+            if let (true, true, Some(h)) = (turn % 2 == 0, SONG_ON.load(Relaxed), h) {
+                tell_pet(app, "music", json!({ "on": true, "feel": h.feel.name(), "force": h.force, "bpm": h.bpm, "phase": h.phase, "voice": h.voice }));
+            }
+        }
+        if !WANT.load(Relaxed) {
+            continue;
         }
         let now = {
             let r = ring.lock().unwrap();
@@ -126,12 +169,45 @@ fn session(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// To the pet on the desktop and to its copy in OBS.
+pub fn tell_pet(app: &AppHandle, name: &str, v: serde_json::Value) {
+    stream::send(name, &v.to_string());
+    let _ = app.emit_to("pet", name, v);
+}
+
+/// How loud a device is right now, 0 to 1, read from Windows' own level meter.
+/// The microphone is never opened: its meter only moves while another app (a call, a game, a recorder) is using it.
+pub struct Meter {
+    mic: bool,
+    of: Vec<IAudioMeterInformation>,
+    at: Option<Instant>,
+}
+impl Meter {
+    pub fn new(mic: bool) -> Self {
+        Meter { mic, of: vec![], at: None }
+    }
+    /// The thread must have COM started.
+    pub fn read(&mut self) -> f32 {
+        if self.at.map_or(true, |t| t.elapsed() > Duration::from_secs(3)) {
+            self.at = Some(Instant::now()); // the default device may have changed
+            let flow = if self.mic { eCapture } else { eRender };
+            self.of = unsafe {
+                CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                    .map(|e| [eConsole, eCommunications].into_iter().filter_map(|r| e.GetDefaultAudioEndpoint(flow, r).ok()?.Activate(CLSCTX_ALL, None).ok()).collect())
+                    .unwrap_or_default()
+            };
+        }
+        self.of.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0, f32::max)
+    }
+}
+
 pub fn spawn(app: AppHandle) {
     thread::spawn(move || loop {
-        if WANT.load(Relaxed) {
+        if WANT.load(Relaxed) || PET.load(Relaxed) {
             let _ = session(&app);
+            *HEARD.lock().unwrap() = None;
         }
-        thread::sleep(Duration::from_millis(1000));
+        thread::sleep(Duration::from_millis(300));
     });
 }
 

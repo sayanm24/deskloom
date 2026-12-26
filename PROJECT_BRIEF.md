@@ -19,6 +19,7 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - src/lib/live/*: many-pass scenes. core.ts (passes, real sky, 3D noise, film colour, sun position), peaks, sea (FFT, `WAVES`), clouds, earth, art (4 layered anime pictures, eye positions in `ART`)
 - tools/bake: terrain.c + bake.c + pack.py make public/scenes/peaks; earth.py makes scenes/earth. tools/art.py makes the anime layers. tools/scenes.html + scenes.py paint the 5 older anime scenes
 - tools/shot.py: draw any live scene to a JPEG without the app; tools/pets.html: all pets and moods on one page
+- Pet emotions (one switch, `petMusic`, on by default): src-tauri/src/feel.rs hears tempo, beat and kind of song (rage, dance, chill, blue; tests in feel_test.rs), audio.rs `Meter` reads Windows' level meters (the microphone is never opened), `pet_music` in main.rs sends `music` and `voice`. petart.ts `groove` moves on the beat, petmane.ts is the headbanging hair, `glow` lights the pressed key. `gear` takes the headphones, the microphone or both from under the mouse and keyboard (one search, list in `fetch`), `slide` moves the gaming headset's microphone along the jaw, the paw next to a microphone stays down; long hair is `petHair`, off by default. Night: petmind.ts `late` (PC clock: 0 h asks, 1 h sleeps, 2-5 h scolds)
 - src/lib/petart.ts: 12 pets, moods, `PetView`. desk.ts: keyboard, laptop, gaming desk, mouse in perspective. clocks.ts, widgets.ts, places.ts (countries)
 - src/lib/live also has 8 space scenes (blackhole, wormhole, galaxy, nebula, saturn, jupiter, sun, pulsar). Their settings are lists in src/lib/live/opts/*, shown by SceneOptions.tsx
 - src/lib/live/living.ts + src-tauri/src/pack.rs + tools/living (README there): living pictures = zip packs with layers, eyes, wind, VFX. The user's own nine pictures are other artists' work: never in the repo or a release. They live in his Downloads as "DeskLoom Anime.zip" (recipes in "DeskLoom Anime recipes.zip"). Each picture is its own wallpaper with its own main movement
@@ -49,5 +50,6 @@ Stack: Tauri 2 (Rust) + React/TS panel, plain TS wallpaper page (WebGL2).
 - [ ] Check on the PC (RTX 3050): speed of realistic and space scenes (nebula is heaviest), lock screen, pet keys and moods, pointers and trails, pack import, OBS link, first in-app update
 - [ ] AI depth model; AI generation with the user's own API key
 - [ ] Layered scene editor; community gallery; Android app; RGB lighting
+- [ ] Pet emotions + key glow released as 0.4.4 (26 Dec 2026): Sayan checks on his PC with real songs and a call
 ## Next
 Fix what 0.4.2 shows on the PC (first in-app update, nine anime wallpapers), then AI depth and AI generation. Faster fixes: run the quick test of the changed part first, stop after the same failure twice.

@@ -1,6 +1,6 @@
 // How a pet looks when it feels something. A feeling is a set of numbers (lids, mouth, tilt, sway), so
 // one feeling flows into the next. Only special eyes such as hearts are swapped, hidden behind a blink.
-export type Mood = "calm" | "happy" | "love" | "tickle" | "shy" | "curious" | "focus" | "excited" | "proud" | "cheer" | "dance" | "sing" | "eat" | "wow" | "startled" | "cross" | "tired" | "bored" | "sad"
+export type Mood = "calm" | "happy" | "love" | "tickle" | "shy" | "curious" | "focus" | "excited" | "proud" | "cheer" | "dance" | "rage" | "chill" | "blue" | "chat" | "scold" | "sing" | "eat" | "wow" | "startled" | "cross" | "tired" | "bored" | "sad"
   | "yawn" | "stretch" | "sleepy" | "sleep" | "dream" | "dizzy" | "sneeze" | "hiccup" | "cold" | "hot" | "fly";
 export const INK = "#2b2140";
 export const two = (f: (s: 1 | -1) => string) => f(-1) + f(1);
@@ -27,6 +27,11 @@ export const LOOKS: Record<Mood, Partial<Pose> & { eyes?: Eyes }> = {
   proud: { u: 0.6, l: 1, k: 1, ...smile(13, 6), bl: 1.15, bo: 0.8, by: -4, hr: -4, hy: -7, le: -1.5, sq: -0.035, el: 5, er: 5, br: 0.45, ba: 2.4, tr: 0.8, tw: 12 },
   cheer: { u: 0.5, l: 1, k: -1, ...grin(15, 18), bl: 1.2, hy: -4, el: 8, er: 8, jr: 1.8, ja: 9, sr: 0.9, sa: 4, tr: 2.2, tw: 18, fr: 3.2, fl: 18 },
   dance: { u: 0.5, l: 1, k: -1, ...smile(12, 5), bl: 1.1, sr: 1, sa: 5.5, jr: 2, ja: 5, nr: 1, na: 6, tr: 2, tw: 17, el: 4, er: 4, fr: 2, fl: 15 },
+  rage: { u: 0.34, t: 0.9, bo: 1, bt: 1, by: 4, ...grin(13, 11), bl: 1.1, es: 1.04, tr: 2.4, tw: 20, fr: 3, fl: 16 },
+  chill: { u: 0.66, l: 0.35, k: -1, bo: 0.5, by: -3, bt: -0.3, ...smile(10, 5), bl: 1.15, hy: 2, el: -3, er: -3, br: 0.28, ba: 1.6, tr: 0.5, tw: 9, fr: 0.5, fl: 5 },
+  blue: { u: 0.24, t: -0.8, wet: 0.85, bo: 1, by: -3, bt: -1.15, ...smile(8, 1.5), bl: 0.95, ly: 4, hr: -4, hy: 6, sq: 0.025, el: -15, er: -15, es: 0.94, br: 0.26, ba: 2, tr: 0.25, tw: 3, fl: 2 },
+  scold: { u: 0.24, t: 0.95, bo: 1, bt: 1.05, by: 4, ...frown(10), bl: 1.1, hy: -2, le: 1.5, el: -9, er: -9, nr: 2.2, na: 2.4, br: 1.1, ba: 2, tr: 1.6, tw: 14, fr: 1.4, fl: 9 },
+  chat: { u: 0.04, bo: 0.6, by: -3, bt: -0.15, ...smile(9, 4), bl: 1.05, hy: -2, el: 3, er: 3, sr: 0.55, sa: 1.8, nr: 1.1, na: 2.2, tr: 1, tw: 10, fr: 1, fl: 7 },
   sing: { u: 1, k: 1, bo: 0.8, by: -4, bt: -0.4, ...ooh(7), bl: 1.15, hy: -5, hr: 3, sr: 0.5, sa: 3.6, nr: 0.5, na: 4, tr: 1, tw: 12, fr: 1, fl: 8 },
   eat: { u: 0.5, l: 1, k: -1, ...smile(9, 3), bl: 1.2, hy: 4, nr: 3.2, na: 0.7, sr: 0.5, sa: 1.2, tr: 1.6, tw: 13, el: 3, er: 3 },
   wow: { u: 0, sc: 1.2, p: 1.06, bo: 0.9, by: -8, bt: -0.2, ...ooh(8), hy: -8, sq: -0.05, el: 10, er: 10, es: 1.08, ba: 1.6, br: 1.2, ta: 10, tr: 0.6, tw: 3 },

@@ -114,6 +114,7 @@ pub struct Extras {
     pub pet_talk: bool,
     /// Dances when music plays.
     pub pet_music: bool,
+    pub pet_hair: bool,
     /// Random part of the streaming address.
     pub pet_token: String,
 }
@@ -124,7 +125,7 @@ impl Extras {
         // A laptop has a trackpad, never a mouse.
         let m = self.pet_mouse && !lap;
         let top = if self.pet_feelings { -92.0 } else { -44.0 };
-        let foot = if none { if m { 262.0 } else { 242.0 } } else if lap { 284.0 } else { 280.0 };
+        let foot = if none { if m { 262.0 } else { 242.0 } } else if lap { 297.0 } else { 280.0 };
         let wide = if none { 140.0 } else if lap { 150.0 } else { 138.0 };
         let far = if none { 166.0 } else { 236.0 };
         let (l, r) = (if m && self.pet_face { -far } else { -wide }, if m && !self.pet_face { far } else { wide });
@@ -163,6 +164,7 @@ impl Default for Extras {
             pet_lively: 0.6,
             pet_talk: true,
             pet_music: true,
+            pet_hair: false,
             pet_token: String::new(),
         }
     }

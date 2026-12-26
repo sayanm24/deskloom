@@ -5,12 +5,12 @@ import { petCfg, type Config } from "./lib/types";
 
 const box = document.createElement("div"); box.style.cssText = "height:100%;pointer-events:none"; document.body.append(box);
 const pet = new PetView(box);
-type Key = { vk: number; left: boolean; down: boolean }; type Click = { b: number; down: boolean }; type Song = { on: boolean; beat: boolean };
+type Key = { vk: number; left: boolean; down: boolean }; type Click = { b: number; down: boolean }; type Song = { on: boolean } & NonNullable<Parameters<PetView["music"]>[1]>;
 /** x, y: on the screen. px, py: in the pet's own picture, if it is on the desktop. */
 type At = { x: number; y: number; px: number | null; py: number | null };
 type On = <T>(n: string, f: (v: T) => void) => void;
 const wire = (on: On) => {
-  on<Key>("key", (k) => pet.key(k.vk, k.left, k.down)); on<Click>("click", (m) => pet.mouse(m.b, m.down)); on<Song>("music", (s) => pet.music(s.on, s.beat));
+  on<Key>("key", (k) => pet.key(k.vk, k.left, k.down)); on<Click>("click", (m) => pet.mouse(m.b, m.down)); on<Song>("music", (s) => pet.music(s.on, s)); on<number>("voice", (v) => pet.voice(v));
   on<At>("move", (m) => { if (m.px != null && m.py != null) pet.near(m.px, m.py); pet.move(m.x, m.y); });
 };
 

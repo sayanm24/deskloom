@@ -3,6 +3,20 @@
 Each version's part becomes its GitHub release text and is shown inside the app, so write it for the people who use DeskLoom.
 Keep the heading as `## 1.2.3 - 2026-01-31`, with simple headings, lists, **bold** and links below it.
 
+## 0.4.4 - 2026-12-26
+
+### Your desk pet has a heart
+- **It feels your music.** The pet hears the beat of whatever is playing and moves with it: fast head nodding for rage songs, dancing and singing for lively ones, slow nodding for calm ones, and shiny eyes with a gentle sway for sad ones.
+- **It finds its headphones.** When music starts, the pet looks under the mouse and the keyboard, pulls out headphones and puts them on. It puts them away when the music is over.
+- **It talks when you talk.** In a call or a recording, the pet finds a small microphone under the keyboard, sets it next to its mouth and talks along. With music on too, it takes out both. On the gaming desk it wears a headset, and the microphone slides out of it. DeskLoom never opens or records your microphone. It only reads the sound level Windows shows while another app is using it.
+- **It cares about your sleep.** After midnight by your PC's clock it asks you to go to bed, at 1 it falls asleep itself, and from 2 to 5 it wakes up now and then to scold you. Music and talking keep it awake.
+- One switch for all 12 pets: **Give your pet a heart**, on from the start. Under it is **Long hair for rage music**, off from the start, for real headbanging.
+
+### Keys light up
+- The key you press now lights up on the pet's keyboard, letters and numbers too, just like the mouse buttons.
+- The gaming headset now sits around the head, away from the face.
+- The laptop's number row is no longer hidden behind the lid.
+
 ## 0.4.3 - 2026-12-26
 
 ### New live wallpaper: Two Earths

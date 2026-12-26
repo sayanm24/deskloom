@@ -2,6 +2,7 @@
 mod audio;
 mod config;
 mod desktop;
+mod feel;
 mod ani;
 mod input;
 mod pack;
@@ -30,7 +31,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -131,7 +132,7 @@ fn apply(app: &AppHandle, c: &Config) {
     let e = &c.extras;
     stream::KEYS.store(e.pet_stream_keys, Relaxed);
     stream::pet(json!({ "kind": e.pet_kind, "color": e.pet_color, "name": e.pet_name, "showName": e.pet_show_name, "desk": e.pet_desk, "face": e.pet_face, "accent": e.pet_accent,
-        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "lively": e.pet_lively, "talk": e.pet_talk, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right }).to_string());
+        "feelings": e.pet_feelings, "patience": e.pet_patience, "tired": e.pet_tired, "woken": e.pet_woken, "nap": e.pet_nap, "lively": e.pet_lively, "talk": e.pet_talk, "mouse": e.pet_mouse, "left": e.pet_left, "right": e.pet_right, "hair": e.pet_hair }).to_string());
     if !e.pet_stream {
         stream::stop();
     } else if !e.pet_token.is_empty() {
@@ -407,41 +408,82 @@ fn sync_pet(app: &AppHandle) {
     }
 }
 
-/// Tells the pet whether a song is playing. It also gets the real beat while a visualizer listens to the sound anyway;
-/// otherwise it keeps its own rhythm, so nothing listens just for the pet.
+/// Gives the pet its emotions: what the PC plays and whether someone talks into the microphone.
+/// Levels come from Windows' own meters; the sound itself is only heard while something plays, and never kept.
 fn pet_music(app: AppHandle) {
-    static SONG: AtomicBool = AtomicBool::new(false);
-    fn tell(app: &AppHandle, on: bool, beat: bool) {
-        let v = json!({ "on": on, "beat": beat });
-        stream::send("music", &v.to_string());
-        let _ = app.emit_to("pet", "music", v);
-    }
-    let (a, bass) = (app.clone(), Mutex::new((0f32, Instant::now())));
-    app.listen_any("audio", move |e| {
-        if !SONG.load(Relaxed) {
-            return;
+    static PLAYING: AtomicBool = AtomicBool::new(false);
+    let wants = |app: &AppHandle| {
+        let c = app.state::<Shared>();
+        let c = c.cfg.lock().unwrap();
+        let e = &c.extras;
+        e.pet_music && e.pet_feelings && (e.pet || e.pet_stream)
+    };
+    // Asking Windows for the song can take a moment, so it has its own thread.
+    let a = app.clone();
+    thread::spawn(move || {
+        let mut known = String::new();
+        loop {
+            let on = wants(&a) && {
+                let s = tauri::async_runtime::block_on(stats::now_playing(known.clone())).unwrap_or_default();
+                known = format!("{}|{}", s["title"].as_str().unwrap_or(""), s["artist"].as_str().unwrap_or(""));
+                s["playing"] == true
+            };
+            PLAYING.store(on, Relaxed);
+            *audio::TITLE.lock().unwrap() = if on { known.clone() } else { String::new() };
+            thread::sleep(Duration::from_secs(2));
         }
-        let Ok(b) = serde_json::from_str::<Vec<f32>>(e.payload()) else { return };
-        let now = b.iter().take(9).sum::<f32>() / 9.0;
-        let mut l = bass.lock().unwrap();
-        if now > l.0 * 1.15 + 0.03 && l.1.elapsed() > Duration::from_millis(260) {
-            l.1 = Instant::now();
-            tell(&a, true, true);
-        }
-        l.0 += (now - l.0) * 0.12;
     });
-    let mut known = String::new();
+    unsafe {
+        let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+    }
+    let (mut mic, mut out) = (audio::Meter::new(true), audio::Meter::new(false));
+    let (mut floor, mut said) = (-60f32, 0f32);
+    let mut sound: Option<Instant> = None;
+    // How long it has looked like a song (or like something else).
+    let (mut on, mut turning) = (false, Instant::now());
     loop {
-        let e = app.state::<Shared>().cfg.lock().unwrap().extras.clone();
-        let on = e.pet_music && (e.pet || e.pet_stream) && {
-            let s = tauri::async_runtime::block_on(stats::now_playing(known.clone())).unwrap_or_default();
-            known = format!("{}|{}", s["title"].as_str().unwrap_or(""), s["artist"].as_str().unwrap_or(""));
-            s["playing"] == true
-        };
-        if SONG.swap(on, Relaxed) || on {
-            tell(&app, on, false);
+        thread::sleep(Duration::from_millis(50));
+        if !wants(&app) {
+            audio::PET.store(false, Relaxed);
+            if std::mem::take(&mut on) {
+                audio::SONG_ON.store(false, Relaxed);
+                audio::tell_pet(&app, "music", json!({ "on": false }));
+            }
+            if std::mem::take(&mut said) > 0.0 {
+                audio::tell_pet(&app, "voice", json!(0));
+            }
+            thread::sleep(Duration::from_millis(450));
+            continue;
         }
-        thread::sleep(Duration::from_secs(3));
+        // Speech stands out above the room's own noise, whatever the microphone's volume is.
+        let db = 20.0 * mic.read().max(1e-5).log10();
+        floor = if db < floor { floor + (db - floor) * 0.3 } else { floor + 0.05 }.clamp(-70.0, -25.0);
+        let v = if db > -48.0 { ((db - floor - 10.0) / 24.0).clamp(0.0, 1.0) } else { 0.0 };
+        if v > 0.0 || said > 0.0 {
+            audio::tell_pet(&app, "voice", json!((v * 100.0).round() / 100.0));
+        }
+        said = v;
+
+        if out.read() > 0.002 {
+            sound = Some(Instant::now());
+        }
+        let ago = sound.map_or(999.0, |t| t.elapsed().as_secs_f32());
+        audio::PET.store(ago < 15.0, Relaxed);
+        let song = ago < 2.0
+            && audio::HEARD.lock().unwrap().is_some_and(|h| if PLAYING.load(Relaxed) { !h.speech } else { h.sure > if on { 0.3 } else { 0.45 } && !h.speech });
+        if song == on {
+            turning = Instant::now();
+        }
+        // A player that says it plays is believed at once; other sound must keep a beat for a while.
+        let wait = if on { if ago < 2.0 { 5.0 } else { 0.0 } } else if PLAYING.load(Relaxed) { 0.3 } else { 5.0 };
+        if song != on && turning.elapsed().as_secs_f32() >= wait {
+            on = song;
+            turning = Instant::now();
+            audio::SONG_ON.store(on, Relaxed);
+            if !on {
+                audio::tell_pet(&app, "music", json!({ "on": false }));
+            }
+        }
     }
 }
 

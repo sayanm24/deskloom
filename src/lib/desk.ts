@@ -44,6 +44,7 @@ export function drawDesk(k: Look) {
   const mx = k.mouse ? MOUSE(face, desk) : null, sg = face ? -1 : 1;
   if (dark) { const a = face && k.mouse ? -14.2 : -8.9, b = !face && k.mouse ? 14.2 : 8.9; s += `<path d="${slab(a, b, -1, 6.1)}" transform="translate(0 4)" fill="#0c0e18" stroke="#0c0e18" stroke-width="8" stroke-linejoin="round"/><path d="${slab(a, b, -1, 6.1)}" fill="#1a1d2d" stroke="#1a1d2d" stroke-width="8" stroke-linejoin="round"/><path d="${slab(a, b, -1, 6.1)}" fill="none" stroke="url(#${id}rgb)" stroke-width="2" stroke-linejoin="round" opacity=".9"/>`; }
   else if (mx) { const c = OFF(desk), a = sg * c - 2.35, b = sg * c + 2.35; s += `<path d="${slab(a, b, -0.5, 5.4)}" transform="translate(0 4)" fill="${tone(A, -0.5)}" stroke="${tone(A, -0.5)}" stroke-width="10" stroke-linejoin="round"/><path d="${slab(a, b, -0.5, 5.4)}" fill="${tone(A, 0.42)}" stroke="${tone(A, 0.42)}" stroke-width="10" stroke-linejoin="round"/><path d="${slab(a + 0.1, b - 0.1, -0.35, 5.25)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="3 3"/>`; }
+  s += `<g class="under"><g class="boom" display="none"></g><g class="gear" display="none"></g></g><g class="board">`; // paws can reach below the board
   if (desk === "keyboard" || dark) {
     const c = dark ? ["#10121d", "#262a3f"] : ["#2a3150", "#56618c"], base = slab(-7.75, 7.75, -0.35, 5.35);
     s += `<path d="M${f1(at(0, 5.3)[0])} ${f1(at(0, 5.3)[1])}c3 8-12 10-8 26" fill="none" stroke="${c[0]}" stroke-width="3.6" stroke-linecap="round"/>`;
@@ -58,12 +59,12 @@ export function drawDesk(k: Look) {
     // The pet sits across from us, so its left half is on our right.
     s += `<path d="${pad(-3.3, 3.3)}" fill="#8f99b0" stroke="#8f99b0" stroke-width="4" stroke-linejoin="round"/><g class="pad"><path d="${pad(-3.3, 3.3)}" fill="#dfe4ee" stroke="#dfe4ee" stroke-width="2.600" stroke-linejoin="round"/><path class="mb b0" d="${pad(0.05, 3.25)}" fill="#dfe4ee"/><path class="mb b1" d="${pad(-3.25, -0.05)}" fill="#dfe4ee"/><path class="mb b2" d="${pad(-1.1, 1.1)}" fill="#dfe4ee"/><path d="M${lap(0, -1.15).map(f1).join(" ")}L${lap(0, -0.66).map(f1).join(" ")}" stroke="#aeb7ca" stroke-width="1.2"/></g><g class="kb">${keys(true, { cap: "#30364a", mod: "#30364a", side: "#1d2130", ink: "#e6ebfb", hot: A, hots: [], lift: 1.6 }, lap)}</g>`;
   }
-  return s;
+  return s + `<g class="lit"></g></g>`;
 }
 /** The laptop's lid stands between us and the keys, so it is drawn after the paws. */
 export function drawLid(k: Look) {
-  if (k.desk !== "laptop") return ""; const [a, y] = lap(-8.45, 5.6), [b] = lap(8.45, 5.6), t = y - 25, w = 3, d = `M${f1(a)} ${f1(y)}L${f1(a - w)} ${f1(t)}L${f1(b + w)} ${f1(t)}L${f1(b)} ${f1(y)}Z`;
-  return `<path d="${d}" transform="translate(0 2.500)" fill="#7d869d" stroke="#7d869d" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="url(#${k.id}lid)" stroke="url(#${k.id}lid)" stroke-width="8" stroke-linejoin="round"/><path d="M${f1(a - w)} ${f1(t - 3.2)}H${f1(b + w)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><g transform="translate(0 ${f1(y - 11.5)})scale(.88)" fill="${k.accent}"><ellipse cy="4" rx="8" ry="6.200"/><circle cx="-9.500" cy="-3" r="3.300"/><circle cx="-3.500" cy="-7.500" r="3.500"/><circle cx="3.500" cy="-7.500" r="3.500"/><circle cx="9.500" cy="-3" r="3.300"/></g>`;
+  if (k.desk !== "laptop") return ""; const [a, y0] = lap(-8.45, 5.6), [b] = lap(8.45, 5.6), y = y0 + 13, t = y - 18, /* low enough to see the number row */ w = 3, d = `M${f1(a)} ${f1(y)}L${f1(a - w)} ${f1(t)}L${f1(b + w)} ${f1(t)}L${f1(b)} ${f1(y)}Z`;
+  return `<path d="${d}" transform="translate(0 2.500)" fill="#7d869d" stroke="#7d869d" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="url(#${k.id}lid)" stroke="url(#${k.id}lid)" stroke-width="8" stroke-linejoin="round"/><path d="M${f1(a - w)} ${f1(t - 3.2)}H${f1(b + w)}" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><g transform="translate(0 ${f1(y - 8.5)})scale(.72)" fill="${k.accent}"><ellipse cy="4" rx="8" ry="6.200"/><circle cx="-9.500" cy="-3" r="3.300"/><circle cx="-3.500" cy="-7.500" r="3.500"/><circle cx="3.500" cy="-7.500" r="3.500"/><circle cx="9.500" cy="-3" r="3.300"/></g>`;
 }
 /** Drawn on its own so it can slide. Its buttons point away from the pet. */
 export function drawMouse(k: Look) {
